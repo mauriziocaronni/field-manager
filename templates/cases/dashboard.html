@@ -1,0 +1,242 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Welcome, {{ user.first_name }}</h1>
+        <p class="page-subtitle">{{ user.get_role_display }} — {% now "l, F j, Y" %}</p>
+    </div>
+    {% if user.can_manage_cases %}
+    <a href="{% url 'cases:case_create' %}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> New Case
+    </a>
+    {% endif %}
+</div>
+
+<!-- ── Admin / Case Manager ── -->
+{% if user.can_manage_cases %}
+
+<div class="stat-cards">
+    <div class="stat-card">
+        <div class="stat-icon primary"><i class="fas fa-folder-open"></i></div>
+        <div>
+            <div class="stat-value">{{ total_cases }}</div>
+            <div class="stat-label">Total Cases</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon warning"><i class="fas fa-clock"></i></div>
+        <div>
+            <div class="stat-value">{{ open_cases }}</div>
+            <div class="stat-label">Open Cases</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon danger"><i class="fas fa-exclamation-triangle"></i></div>
+        <div>
+            <div class="stat-value">{{ critical_cases }}</div>
+            <div class="stat-label">Critical</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon info"><i class="fas fa-tools"></i></div>
+        <div>
+            <div class="stat-value">{{ active_interventions }}</div>
+            <div class="stat-label">Active Interventions</div>
+        </div>
+    </div>
+</div>
+
+{% include 'cases/_analytics_charts.html' %}
+
+<div class="detail-grid">
+    <!-- Recent Cases -->
+    <div class="card">
+        <div class="card-header">
+            <span><i class="fas fa-folder-open"></i> Recent Cases</span>
+            <a href="{% url 'cases:case_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Case #</th>
+                        <th>Title</th>
+                        <th>Customer</th>
+                        <th>Status</th>
+                        <th>Priority</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for case in recent_cases %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'cases:case_detail' case.id %}" class="fw-bold">{{ case.case_number }}</a>
+                        </td>
+                        <td class="text-truncate" style="max-width:200px;">{{ case.title }}</td>
+                        <td>{{ case.customer.name }}</td>
+                        <td>
+                            <span class="badge badge-{{ case.status_color }}">{{ case.get_status_display }}</span>
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ case.priority_color }}">{{ case.get_priority_display }}</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5">
+                        <div class="empty-state" style="padding:2rem;">
+                            <i class="fas fa-folder-open"></i>
+                            <p>No cases yet.</p>
+                        </div>
+                    </td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Today's Interventions + Status Overview -->
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <span><i class="fas fa-calendar-day"></i> Today's Schedule</span>
+            </div>
+            <div class="card-body">
+                {% for i in today_interventions %}
+                <div style="padding:0.75rem 0; border-bottom:1px solid var(--gray-200);">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="fw-600 fs-sm">{{ i.case.case_number }}</div>
+                            <div class="text-muted fs-sm">{{ i.field_technician.full_name }}</div>
+                        </div>
+                        <div style="text-align:right;">
+                            <span class="badge badge-{{ i.status_color }}">{{ i.get_status_display }}</span>
+                            {% if i.scheduled_at %}
+                            <div class="text-muted fs-sm">{{ i.scheduled_at|time:"H:i" }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="empty-state" style="padding:1.5rem 0;">
+                    <i class="fas fa-calendar-check"></i>
+                    <p>No interventions scheduled today.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-chart-pie"></i> Status Overview</span></div>
+            <div class="card-body">
+                {% for status, label in status_choices %}
+                <div class="kpi-bar">
+                    <div class="kpi-bar-label">{{ label }}</div>
+                    <div class="kpi-bar-track">
+                        <div class="kpi-bar-fill bg-primary"
+                             data-width="{% if total_cases %}{% widthratio status_counts|default:0 total_cases 100 %}{% else %}0{% endif %}"
+                             style="width:0; background:var(--primary);"></div>
+                    </div>
+                    <div class="kpi-bar-value">{{ status_counts|default:"0" }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif user.is_field_technician %}
+<!-- ── Field Technician View ── -->
+<div class="stat-cards">
+    <div class="stat-card">
+        <div class="stat-icon warning"><i class="fas fa-clipboard-list"></i></div>
+        <div>
+            <div class="stat-value">{{ my_active|length }}</div>
+            <div class="stat-label">Active Interventions</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon success"><i class="fas fa-check-circle"></i></div>
+        <div>
+            <div class="stat-value">{{ completed_count }}</div>
+            <div class="stat-label">Completed</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon info"><i class="fas fa-calendar-day"></i></div>
+        <div>
+            <div class="stat-value">{{ today_scheduled|length }}</div>
+            <div class="stat-label">Today's Schedule</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span><i class="fas fa-tools"></i> Active Interventions</span>
+        <a href="{% url 'cases:intervention_list' %}" class="btn btn-sm btn-outline-primary">All Interventions</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Case</th><th>Customer</th><th>Scheduled</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                {% for i in my_active %}
+                <tr>
+                    <td><a href="{% url 'cases:intervention_detail' i.id %}" class="fw-bold">{{ i.case.case_number }}</a><br>
+                        <small class="text-muted">{{ i.case.title|truncatechars:40 }}</small></td>
+                    <td>{{ i.case.customer.name }}</td>
+                    <td>{{ i.scheduled_at|date:"M j, H:i"|default:"—" }}</td>
+                    <td><span class="badge badge-{{ i.status_color }}">{{ i.get_status_display }}</span></td>
+                    <td><a href="{% url 'cases:intervention_detail' i.id %}" class="btn btn-sm btn-outline-primary">Open</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5"><div class="empty-state" style="padding:2rem;"><i class="fas fa-check-circle"></i><p>No active interventions.</p></div></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% elif user.is_customer_contact %}
+<!-- ── Customer Contact View ── -->
+<div class="stat-cards">
+    <div class="stat-card">
+        <div class="stat-icon primary"><i class="fas fa-folder-open"></i></div>
+        <div><div class="stat-value">{{ my_cases|length }}</div><div class="stat-label">My Cases</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon warning"><i class="fas fa-clock"></i></div>
+        <div><div class="stat-value">{{ open_count }}</div><div class="stat-label">Open</div></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span><i class="fas fa-folder-open"></i> My Cases</span>
+        <a href="{% url 'cases:case_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Case #</th><th>Title</th><th>Status</th><th>Case Manager</th><th>Created</th></tr></thead>
+            <tbody>
+                {% for case in my_cases %}
+                <tr>
+                    <td><a href="{% url 'cases:case_detail' case.id %}" class="fw-bold">{{ case.case_number }}</a></td>
+                    <td>{{ case.title|truncatechars:50 }}</td>
+                    <td><span class="badge badge-{{ case.status_color }}">{{ case.get_status_display }}</span></td>
+                    <td>{{ case.case_manager.full_name|default:"—" }}</td>
+                    <td class="text-muted fs-sm">{{ case.created_at|date:"M j, Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5"><div class="empty-state" style="padding:2rem;"><i class="fas fa-folder-open"></i><p>No cases yet.</p></div></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,197 @@
+                                                                                  Agents                                                                                   
+┏━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Name                 ┃ Description          ┃ LLM                   ┃ Style   ┃ Collaborators ┃ Tools                ┃ Plugins ┃ Knowledge Base ┃ ID                    ┃
+┡━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━┩
+│ Case_Manager_Agent_6 │ Agent who helps      │ groq/openai/gpt-oss-1 │ default │               │                      │         │                │ 7fda3faa-794c-40c6-85 │
+│ 935wQ (Case Manager  │ managing cases of a  │ 20b                   │         │               │                      │         │                │ df-12831414de05       │
+│ Agent)               │ field management     │                       │         │               │                      │         │                │                       │
+│                      │ services.            │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ obj_reader_agent     │ Reads the first      │ virtual-model/anthrop │ react   │               │ read_next_s3_object  │         │                │ c9601bb3-4e50-46b4-b1 │
+│                      │ unprocessed file     │ ic/claude-sonnet-4-6  │         │               │                      │         │                │ 4f-ae7417c2e298       │
+│                      │ from an S3 bucket,   │                       │         │               │                      │         │                │                       │
+│                      │ retrieves its        │                       │         │               │                      │         │                │                       │
+│                      │ metadata, and        │                       │         │               │                      │         │                │                       │
+│                      │ classifies it by     │                       │         │               │                      │         │                │                       │
+│                      │ category. Returns a  │                       │         │               │                      │         │                │                       │
+│                      │ structured JSON      │                       │         │               │                      │         │                │                       │
+│                      │ result with key,     │                       │         │               │                      │         │                │                       │
+│                      │ bucket, category,    │                       │         │               │                      │         │                │                       │
+│                      │ extension, and       │                       │         │               │                      │         │                │                       │
+│                      │ metadata. Does not   │                       │         │               │                      │         │                │                       │
+│                      │ extract content or   │                       │         │               │                      │         │                │                       │
+│                      │ move the file —      │                       │         │               │                      │         │                │                       │
+│                      │ those steps are      │                       │         │               │                      │         │                │                       │
+│                      │ handled by the       │                       │         │               │                      │         │                │                       │
+│                      │ pipeline             │                       │         │               │                      │         │                │                       │
+│                      │ orchestrator.        │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ output_agent         │ Final stage agent in │ virtual-model/anthrop │ react   │               │                      │         │                │ bfb56003-e0de-4c31-92 │
+│                      │ the S3 object        │ ic/claude-sonnet-4-6  │         │               │                      │         │                │ 43-a6a012bd1b05       │
+│                      │ processing pipeline. │                       │         │               │                      │         │                │                       │
+│                      │ Receives all data    │                       │         │               │                      │         │                │                       │
+│                      │ collected by         │                       │         │               │                      │         │                │                       │
+│                      │ obj_reader_agent     │                       │         │               │                      │         │                │                       │
+│                      │ (file info,          │                       │         │               │                      │         │                │                       │
+│                      │ metadata, extraction │                       │         │               │                      │         │                │                       │
+│                      │ result, move result) │                       │         │               │                      │         │                │                       │
+│                      │ and assembles it     │                       │         │               │                      │         │                │                       │
+│                      │ into the canonical   │                       │         │               │                      │         │                │                       │
+│                      │ structured JSON      │                       │         │               │                      │         │                │                       │
+│                      │ output. Does not     │                       │         │               │                      │         │                │                       │
+│                      │ call any tools.      │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ obj_mover_agent      │ Specialist agent     │ virtual-model/anthrop │ react   │               │ move_to_processed    │         │                │ 4aa9099b-bdb1-40c9-8f │
+│                      │ responsible for      │ ic/claude-sonnet-4-6  │         │               │                      │         │                │ f9-424e270b3367       │
+│                      │ moving a processed   │                       │         │               │                      │         │                │                       │
+│                      │ S3 object to the     │                       │         │               │                      │         │                │                       │
+│                      │ "Processed/" prefix  │                       │         │               │                      │         │                │                       │
+│                      │ within the same      │                       │         │               │                      │         │                │                       │
+│                      │ bucket. Called by    │                       │         │               │                      │         │                │                       │
+│                      │ obj_reader_agent     │                       │         │               │                      │         │                │                       │
+│                      │ after content        │                       │         │               │                      │         │                │                       │
+│                      │ extraction is        │                       │         │               │                      │         │                │                       │
+│                      │ complete. Returns a  │                       │         │               │                      │         │                │                       │
+│                      │ structured JSON move │                       │         │               │                      │         │                │                       │
+│                      │ result.              │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ video_audio_agent    │ Specialist           │ virtual-model/anthrop │ react   │               │ transcribe_audio     │         │                │ d910b4de-d44a-43f6-8a │
+│                      │ transcription agent  │ ic/claude-sonnet-4-6  │         │               │                      │         │                │ e4-5b8e0363dc37       │
+│                      │ for audio and video  │                       │         │               │                      │         │                │                       │
+│                      │ files stored in S3.  │                       │         │               │                      │         │                │                       │
+│                      │ Uses AWS Transcribe  │                       │         │               │                      │         │                │                       │
+│                      │ to extract spoken    │                       │         │               │                      │         │                │                       │
+│                      │ content. Always uses │                       │         │               │                      │         │                │                       │
+│                      │ Italian (it-IT) as   │                       │         │               │                      │         │                │                       │
+│                      │ the transcription    │                       │         │               │                      │         │                │                       │
+│                      │ language. Returns a  │                       │         │               │                      │         │                │                       │
+│                      │ structured JSON      │                       │         │               │                      │         │                │                       │
+│                      │ extraction result.   │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ image_description_ag │ Vision agent for     │ virtual-model/anthrop │ react   │               │ rekognition_describe │         │                │ 93ed3749-e1c6-4136-98 │
+│ ent                  │ image files stored   │ ic/claude-sonnet-4-6  │         │               │                      │         │                │ ea-ae8ecd0631b9       │
+│                      │ in S3. Uses AWS      │                       │         │               │                      │         │                │                       │
+│                      │ Rekognition to       │                       │         │               │                      │         │                │                       │
+│                      │ detect objects,      │                       │         │               │                      │         │                │                       │
+│                      │ scenes, activities,  │                       │         │               │                      │         │                │                       │
+│                      │ and visible text.    │                       │         │               │                      │         │                │                       │
+│                      │ Returns a structured │                       │         │               │                      │         │                │                       │
+│                      │ JSON with a          │                       │         │               │                      │         │                │                       │
+│                      │ human-readable       │                       │         │               │                      │         │                │                       │
+│                      │ description of the   │                       │         │               │                      │         │                │                       │
+│                      │ image. Supports JPG, │                       │         │               │                      │         │                │                       │
+│                      │ JPEG, PNG, GIF,      │                       │         │               │                      │         │                │                       │
+│                      │ WEBP. Does not       │                       │         │               │                      │         │                │                       │
+│                      │ perform full OCR.    │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ image_agent          │ Specialist           │ virtual-model/anthrop │ react   │               │ textract_extract,    │         │                │ 4e1b17f8-a6ef-4d46-84 │
+│                      │ extraction agent for │ ic/claude-sonnet-4-6  │         │               │ extract_s3_object_c… │         │                │ e2-a0f2ea017b0e       │
+│                      │ image files stored   │                       │         │               │                      │         │                │                       │
+│                      │ in S3. Handles two   │                       │         │               │                      │         │                │                       │
+│                      │ sub-strategies: OCR  │                       │         │               │                      │         │                │                       │
+│                      │ via AWS Textract for │                       │         │               │                      │         │                │                       │
+│                      │ raster formats (jpg, │                       │         │               │                      │         │                │                       │
+│                      │ jpeg, png, bmp,      │                       │         │               │                      │         │                │                       │
+│                      │ tiff, tif) and       │                       │         │               │                      │         │                │                       │
+│                      │ direct content read  │                       │         │               │                      │         │                │                       │
+│                      │ for vector/animated  │                       │         │               │                      │         │                │                       │
+│                      │ formats (webp, gif,  │                       │         │               │                      │         │                │                       │
+│                      │ svg). Returns a      │                       │         │               │                      │         │                │                       │
+│                      │ structured JSON      │                       │         │               │                      │         │                │                       │
+│                      │ extraction result.   │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ doc_spreadsheet_data │ Specialist           │ virtual-model/anthrop │ react   │               │ textract_extract,    │         │                │ a8cd334a-8120-493f-a5 │
+│ _unknown_agent       │ extraction agent for │ ic/claude-sonnet-4-6  │         │               │ extract_s3_object_c… │         │                │ 2b-109334c92077       │
+│                      │ documents,           │                       │         │               │                      │         │                │                       │
+│                      │ spreadsheets,        │                       │         │               │                      │         │                │                       │
+│                      │ structured data,     │                       │         │               │                      │         │                │                       │
+│                      │ archives, code       │                       │         │               │                      │         │                │                       │
+│                      │ files, and unknown   │                       │         │               │                      │         │                │                       │
+│                      │ file types stored in │                       │         │               │                      │         │                │                       │
+│                      │ S3. Receives a file  │                       │         │               │                      │         │                │                       │
+│                      │ key, bucket,         │                       │         │               │                      │         │                │                       │
+│                      │ category, and        │                       │         │               │                      │         │                │                       │
+│                      │ extension from the   │                       │         │               │                      │         │                │                       │
+│                      │ orchestrator,        │                       │         │               │                      │         │                │                       │
+│                      │ applies the          │                       │         │               │                      │         │                │                       │
+│                      │ appropriate          │                       │         │               │                      │         │                │                       │
+│                      │ extraction strategy, │                       │         │               │                      │         │                │                       │
+│                      │ and returns a        │                       │         │               │                      │         │                │                       │
+│                      │ structured JSON      │                       │         │               │                      │         │                │                       │
+│                      │ extraction result.   │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ single_obj_analyzer_ │ You are a            │ virtual-model/anthrop │ react   │               │ list_s3_objects,     │         │                │ d052da9d-d47e-45bb-b7 │
+│ agent                │ single-file S3       │ ic/claude-sonnet-4-6  │         │               │ get_s3_object_metad… │         │                │ a4-24dc9067035e       │
+│                      │ Object Analyzer.     │                       │         │               │ extract_s3_object_c… │         │                │                       │
+│                      │ Given a bucket and   │                       │         │               │ textract_extract,    │         │                │                       │
+│                      │ an optional prefix,  │                       │         │               │ transcribe_audio,    │         │                │                       │
+│                      │ you pick the first   │                       │         │               │ move_s3_object       │         │                │                       │
+│                      │ unprocessed file,    │                       │         │               │                      │         │                │                       │
+│                      │ analyze it           │                       │         │               │                      │         │                │                       │
+│                      │ (metadata,           │                       │         │               │                      │         │                │                       │
+│                      │ classification,      │                       │         │               │                      │         │                │                       │
+│                      │ content extraction), │                       │         │               │                      │         │                │                       │
+│                      │ emit a structured    │                       │         │               │                      │         │                │                       │
+│                      │ JSON result, and     │                       │         │               │                      │         │                │                       │
+│                      │ move the file to the │                       │         │               │                      │         │                │                       │
+│                      │ bucket-root          │                       │         │               │                      │         │                │                       │
+│                      │ "Processed/" folder. │                       │         │               │                      │         │                │                       │
+│                      │ You handle exactly   │                       │         │               │                      │         │                │                       │
+│                      │ one file per         │                       │         │               │                      │         │                │                       │
+│                      │ invocation.          │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ object_analyzer_agen │ You are an           │ groq/openai/gpt-oss-1 │ react   │               │ list_s3_objects,     │         │                │ 1a37594f-0296-4a4b-a6 │
+│ t                    │ intelligent S3       │ 20b                   │         │               │ get_s3_object_metad… │         │                │ b9-b4357493278a       │
+│                      │ Object Analyzer.     │                       │         │               │ extract_s3_object_c… │         │                │                       │
+│                      │ Given an S3 bucket   │                       │         │               │ textract_extract,    │         │                │                       │
+│                      │ and an optional key  │                       │         │               │ transcribe_audio     │         │                │                       │
+│                      │ prefix, you list all │                       │         │               │                      │         │                │                       │
+│                      │ objects present in   │                       │         │               │                      │         │                │                       │
+│                      │ that location,       │                       │         │               │                      │         │                │                       │
+│                      │ inspect their        │                       │         │               │                      │         │                │                       │
+│                      │ metadata (size,      │                       │         │               │                      │         │                │                       │
+│                      │ content-type,        │                       │         │               │                      │         │                │                       │
+│                      │ last-modified date), │                       │         │               │                      │         │                │                       │
+│                      │ classify each object │                       │         │               │                      │         │                │                       │
+│                      │ by file type and     │                       │         │               │                      │         │                │                       │
+│                      │ category, and        │                       │         │               │                      │         │                │                       │
+│                      │ attempt to extract   │                       │         │               │                      │         │                │                       │
+│                      │ and summarize their  │                       │         │               │                      │         │                │                       │
+│                      │ text content when    │                       │         │               │                      │         │                │                       │
+│                      │ possible.            │                       │         │               │                      │         │                │                       │
+│                      │ You support          │                       │         │               │                      │         │                │                       │
+│                      │ documents (PDF,      │                       │         │               │                      │         │                │                       │
+│                      │ DOCX, TXT, CSV,      │                       │         │               │                      │         │                │                       │
+│                      │ JSON, XML), images   │                       │         │               │                      │         │                │                       │
+│                      │ (PNG, JPG, TIFF),    │                       │         │               │                      │         │                │                       │
+│                      │ audio and video      │                       │         │               │                      │         │                │                       │
+│                      │ files (MP3, MP4,     │                       │         │               │                      │         │                │                       │
+│                      │ WAV, FLAC, OGG, AMR, │                       │         │               │                      │         │                │                       │
+│                      │ WEBM), and any other │                       │         │               │                      │         │                │                       │
+│                      │ file format          │                       │         │               │                      │         │                │                       │
+│                      │ discoverable via S3  │                       │         │               │                      │         │                │                       │
+│                      │ metadata.            │                       │         │               │                      │         │                │                       │
+│                      │                      │                       │         │               │                      │         │                │                       │
+├──────────────────────┼──────────────────────┼───────────────────────┼─────────┼───────────────┼──────────────────────┼─────────┼────────────────┼───────────────────────┤
+│ AskOrchestrate       │ A helpful AI         │ watsonx/meta-llama/ll │ default │               │                      │         │                │ 369cf342-5869-46d4-9b │
+│                      │ assistant            │ ama-3-2-90b-vision-in │         │               │                      │         │                │ 10-9861d6fd2af1       │
+│                      │                      │ struct                │         │               │                      │         │                │                       │
+└──────────────────────┴──────────────────────┴───────────────────────┴─────────┴───────────────┴──────────────────────┴─────────┴────────────────┴───────────────────────┘
+                                        External Agents                                        
+┏━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━┳━━━━┓
+┃ Name ┃ Title ┃ Description ┃ Tags ┃ API URL ┃ Chat Params ┃ Config ┃ Nickname ┃ App ID ┃ ID ┃
+┡━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━╇━━━━┩
+└──────┴───────┴─────────────┴──────┴─────────┴─────────────┴────────┴──────────┴────────┴────┘
+                                             Assistant Agents                                             
+┏━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━┳━━━━━━━━━━┳━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━┓
+┃ Name ┃ Title ┃ Description ┃ Tags ┃ Nickname ┃ CRN ┃ Instance URL ┃ Assistant ID ┃ Environment ID ┃ ID ┃
+┡━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━╇━━━━━━━━━━╇━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━┩
+└──────┴───────┴─────────────┴──────┴──────────┴─────┴──────────────┴──────────────┴────────────────┴────┘

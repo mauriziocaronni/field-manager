@@ -1,0 +1,63 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Assign Intervention{% endblock %}
+{% block page_title %}Assign Intervention{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Assign Site Intervention</h1>
+        <p class="page-subtitle">Assign a field technician to a case</p>
+    </div>
+    <a href="{% url 'cases:intervention_list' %}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left"></i> Back
+    </a>
+</div>
+
+<div style="max-width:640px;">
+    <div class="card">
+        <div class="card-header"><span><i class="fas fa-tools"></i> Intervention Details</span></div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label class="form-label">Case <span class="required">*</span></label>
+                    <select name="case" class="form-control" required>
+                        <option value="">— Select Case —</option>
+                        {% for c in cases %}
+                        <option value="{{ c.id }}" {% if preselected_case_id == c.id|stringformat:"s" %}selected{% endif %}>
+                            {{ c.case_number }} — {{ c.title|truncatechars:50 }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Field Technician <span class="required">*</span></label>
+                    <select name="field_technician" class="form-control" required>
+                        <option value="">— Select Technician —</option>
+                        {% for t in technicians %}
+                        <option value="{{ t.id }}">{{ t.full_name }}{% if t.phone %} · {{ t.phone }}{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Scheduled At</label>
+                        <input type="datetime-local" name="scheduled_at" class="form-control">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Site Address <span class="form-hint d-inline">(leave blank to use case address)</span></label>
+                    <textarea name="site_address" class="form-control" rows="2" placeholder="Optional override address"></textarea>
+                </div>
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-paper-plane"></i> Assign Intervention
+                    </button>
+                    <a href="{% url 'cases:intervention_list' %}" class="btn btn-outline-secondary btn-lg">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

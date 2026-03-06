@@ -1,0 +1,306 @@
+{% extends 'base/base.html' %}
+
+{% block title %}AI Analysis — {{ media.original_filename }}{% endblock %}
+{% block page_title %}AI Analysis{% endblock %}
+
+{% block extra_css %}
+<style>
+.ai-detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+@media (max-width: 900px) {
+    .ai-detail-grid { grid-template-columns: 1fr; }
+}
+.ai-section-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--gray-500);
+    margin-bottom: 0.45rem;
+}
+.ai-text-block {
+    font-size: 0.88rem;
+    line-height: 1.75;
+    color: var(--gray-700);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.ai-pre {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius);
+    padding: 0.85rem;
+    margin: 0;
+    overflow-y: auto;
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+.media-preview-wrap {
+    background: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+}
+.pdf-frame {
+    width: 100%;
+    border: none;
+    display: block;
+    /* height set inline based on viewport */
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{% url 'cases:media_serve' media.id as serve_url %}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title" style="font-size:1.1rem; word-break:break-all;">
+            <i class="fas fa-robot" style="color:var(--primary); margin-right:0.4rem;"></i>
+            {{ media.original_filename }}
+        </h1>
+        <p class="page-subtitle">
+            <a href="{% url 'cases:case_detail' media.site_intervention.case.id %}">
+                {{ media.site_intervention.case.case_number }}
+            </a>
+            &nbsp;·&nbsp;
+            <a href="{% url 'cases:intervention_detail' media.site_intervention.id %}">Intervention</a>
+            &nbsp;·&nbsp;
+            <a href="{% url 'cases:media_gallery' media.site_intervention.id %}">Gallery</a>
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ serve_url }}?dl=1" class="btn btn-outline-secondary">
+            <i class="fas fa-download"></i> Download
+        </a>
+        <a href="{% url 'cases:media_list' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> All Media
+        </a>
+    </div>
+</div>
+
+<!-- Status bar -->
+<div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-body" style="padding:0.85rem 1.25rem; display:flex; align-items:center; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <span class="badge badge-light" style="font-size:0.78rem; margin-right:0.4rem;">{{ media.get_media_type_display }}</span>
+            <span style="font-size:0.82rem; color:var(--gray-600);">{{ media.mime_type }}</span>
+        </div>
+        <div style="font-size:0.82rem; color:var(--gray-600);">{{ media.size_formatted }}</div>
+        <div style="font-size:0.82rem; color:var(--gray-600);">{{ media.acquired_at|date:"M j, Y H:i" }}</div>
+        <div style="margin-left:auto;">
+            {% if media.ai_processed_at %}
+                <span class="badge badge-success"><i class="fas fa-robot"></i> AI Processed</span>
+                <span style="font-size:0.76rem; color:var(--gray-500); margin-left:0.4rem;">{{ media.ai_processed_at|date:"M j, Y H:i" }}</span>
+            {% else %}
+                <span class="badge badge-warning"><i class="fas fa-clock"></i> AI Pending</span>
+                <span style="font-size:0.76rem; color:var(--gray-500); margin-left:0.4rem;">Status: {{ media.sync_status }}</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Main split grid -->
+<div class="ai-detail-grid">
+
+    <!-- LEFT: AI Analysis -->
+    <div>
+        {% if media.ai_processed_at %}
+
+        {% if media.ai_classification %}
+        <div class="card" style="margin-bottom:1.25rem;">
+            <div class="card-header"><span><i class="fas fa-tag"></i> Classification</span></div>
+            <div class="card-body">
+                <span class="badge badge-primary" style="font-size:0.9rem; padding:0.45rem 0.85rem;">{{ media.ai_classification }}</span>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if media.ai_description %}
+        <div class="card" style="margin-bottom:1.25rem;">
+            <div class="card-header"><span><i class="fas fa-align-left"></i> Description</span></div>
+            <div class="card-body">
+                <p class="ai-text-block" style="margin:0;">{{ media.ai_description }}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if media.ai_transcription %}
+        <div class="card" style="margin-bottom:1.25rem;">
+            <div class="card-header"><span><i class="fas fa-microphone-alt"></i> Transcript</span></div>
+            <div class="card-body" style="padding:0;">
+                <pre class="ai-pre" style="max-height:360px; border:none; border-radius:0;">{{ media.ai_transcription }}</pre>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if media.ai_full_data %}
+        {{ media.ai_full_data|json_script:"aiRawData" }}
+        <div class="card" style="margin-bottom:1.25rem;">
+            <div class="card-header">
+                <span><i class="fas fa-code"></i> Full AI Output</span>
+                <button type="button" onclick="toggleJson(this)" style="background:none;border:none;cursor:pointer;font-size:0.78rem;color:var(--primary);">
+                    <i class="fas fa-chevron-up"></i> Collapse
+                </button>
+            </div>
+            <div class="card-body" style="padding:0;" id="jsonBlock">
+                <pre id="aiJsonPre" class="ai-pre" style="max-height:420px; border:none; border-radius:0;"></pre>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if not media.ai_classification and not media.ai_description and not media.ai_transcription and not media.ai_full_data %}
+        <div class="card">
+            <div class="card-body">
+                <div class="empty-state">
+                    <i class="fas fa-robot"></i>
+                    <p>AI processed successfully but no structured data was returned.</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="card">
+            <div class="card-body">
+                <div class="empty-state">
+                    <i class="fas fa-clock"></i>
+                    <p>AI analysis not yet available for this file.<br>
+                       <small style="color:var(--gray-500);">Status: {{ media.sync_status }}</small>
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- RIGHT: Media Preview -->
+    <div>
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-eye"></i> Preview</span></div>
+
+            {% if media.media_type == 'image' %}
+            <div class="card-body" style="padding:0.75rem; background:var(--gray-50); text-align:center;">
+                <img src="{{ serve_url }}" alt="{{ media.original_filename }}"
+                     style="max-width:100%; max-height:70vh; object-fit:contain; border-radius:var(--radius); box-shadow:0 2px 12px rgba(0,0,0,0.1);">
+            </div>
+
+            {% elif media.media_type == 'video' %}
+            <div class="card-body" style="padding:0.75rem; background:#000; text-align:center;">
+                <video controls style="max-width:100%; max-height:65vh; border-radius:var(--radius);">
+                    <source src="{{ serve_url }}" type="{{ media.mime_type }}">
+                    Il browser non supporta la riproduzione video.
+                </video>
+            </div>
+
+            {% elif media.media_type == 'audio' %}
+            <div class="card-body" style="text-align:center; padding:2.5rem 1.5rem;">
+                <i class="fas fa-music" style="font-size:4rem; color:var(--gray-200); display:block; margin-bottom:1.5rem;"></i>
+                <audio controls style="width:100%;">
+                    <source src="{{ serve_url }}" type="{{ media.mime_type }}">
+                </audio>
+            </div>
+
+            {% elif media.media_type == 'document' %}
+                {% if media.mime_type == 'application/pdf' %}
+                <div class="card-body" style="padding:0;">
+                    <iframe src="{{ serve_url }}"
+                            class="pdf-frame"
+                            style="height:75vh;"
+                            title="{{ media.original_filename }}">
+                        <p style="padding:1rem;">
+                            Il browser non supporta la visualizzazione PDF.
+                            <a href="{{ serve_url }}?dl=1">Scarica il file</a>.
+                        </p>
+                    </iframe>
+                </div>
+
+                {% elif media.mime_type|slice:":5" == "text/" or media.mime_type == "application/json" %}
+                <div class="card-body" style="padding:0;">
+                    <div id="textPreviewWrap" style="padding:1rem;">
+                        <div style="text-align:center; color:var(--gray-400);"><i class="fas fa-spinner fa-spin"></i> Caricamento…</div>
+                    </div>
+                </div>
+
+                {% else %}
+                <!-- Office docs, spreadsheets, other binaries -->
+                <div class="card-body" style="text-align:center; padding:3rem 1.5rem;">
+                    <i class="fas {{ media.media_icon }}" style="font-size:5rem; color:var(--gray-200); display:block; margin-bottom:1rem;"></i>
+                    <p style="color:var(--gray-600); font-size:0.9rem; margin-bottom:1.5rem;">{{ media.original_filename }}</p>
+                    <p style="font-size:0.8rem; color:var(--gray-400); margin-bottom:1.5rem;">{{ media.mime_type }}</p>
+                    <a href="{{ serve_url }}?dl=1" class="btn btn-primary">
+                        <i class="fas fa-download"></i> Download to view
+                    </a>
+                </div>
+                {% endif %}
+            {% else %}
+            <div class="card-body" style="text-align:center; padding:3rem 1.5rem;">
+                <i class="fas fa-file" style="font-size:5rem; color:var(--gray-200); display:block; margin-bottom:1rem;"></i>
+                <a href="{{ serve_url }}?dl=1" class="btn btn-outline-primary"><i class="fas fa-download"></i> Download</a>
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+</div><!-- /grid -->
+{% endblock %}
+
+{% block extra_js %}
+<script>
+/* Pretty-print Full AI Output */
+(function () {
+    var raw = document.getElementById('aiRawData');
+    var pre = document.getElementById('aiJsonPre');
+    if (!raw || !pre) return;
+    try {
+        var data = JSON.parse(raw.textContent);
+        pre.textContent = JSON.stringify(data, null, 2);
+    } catch (e) {
+        pre.textContent = raw.textContent;
+    }
+})();
+
+function toggleJson(btn) {
+    var block = document.getElementById('jsonBlock');
+    var icon = btn.querySelector('i');
+    if (block.style.display === 'none') {
+        block.style.display = '';
+        icon.className = 'fas fa-chevron-up';
+        btn.childNodes[1].textContent = ' Collapse';
+    } else {
+        block.style.display = 'none';
+        icon.className = 'fas fa-chevron-down';
+        btn.childNodes[1].textContent = ' Expand';
+    }
+}
+
+/* Load text preview for text/* and application/json files */
+(function () {
+    var wrap = document.getElementById('textPreviewWrap');
+    if (!wrap) return;
+    fetch('{{ serve_url|escapejs }}')
+        .then(function (r) { return r.text(); })
+        .then(function (text) {
+            var pre = document.createElement('pre');
+            pre.style.cssText = 'font-size:0.82rem; line-height:1.5; white-space:pre-wrap; word-break:break-all; margin:0; padding:1rem; max-height:70vh; overflow-y:auto; background:var(--gray-50);';
+            pre.textContent = text;
+            wrap.innerHTML = '';
+            wrap.appendChild(pre);
+        })
+        .catch(function () {
+            wrap.innerHTML = '<p style="color:var(--danger); padding:1rem;">Impossibile caricare il contenuto del file.</p>';
+        });
+})();
+</script>
+{% endblock %}

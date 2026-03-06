@@ -1,0 +1,101 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Users{% endblock %}
+{% block page_title %}Users{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">User Management</h1>
+        <p class="page-subtitle">Manage platform users and their roles</p>
+    </div>
+    <a href="{% url 'authentication:user_create' %}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Add User
+    </a>
+</div>
+
+<div class="filters-bar">
+    <form method="get" style="display:contents;">
+        <div class="filter-group">
+            <label>Search</label>
+            <input type="text" name="search" class="form-control" placeholder="Name or email…" value="{{ search }}">
+        </div>
+        <div class="filter-group">
+            <label>Role</label>
+            <select name="role" class="form-control">
+                <option value="">All Roles</option>
+                {% for value, label in role_choices %}
+                <option value="{{ value }}" {% if role_filter == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Filter</button>
+            <a href="{% url 'authentication:user_list' %}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <span><i class="fas fa-users"></i> Users ({{ users|length }})</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Customer</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div style="width:32px;height:32px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:white;font-size:0.75rem;font-weight:700;flex-shrink:0;">
+                                {{ u.first_name|slice:":1" }}{{ u.last_name|slice:":1" }}
+                            </div>
+                            <strong>{{ u.full_name }}</strong>
+                        </div>
+                    </td>
+                    <td>{{ u.email }}</td>
+                    <td><span class="badge badge-light">{{ u.get_role_display }}</span></td>
+                    <td>{{ u.customer.name|default:"—" }}</td>
+                    <td>
+                        <span class="badge badge-{{ u.is_active|yesno:'success,secondary' }}" data-user-active="{{ u.id }}">
+                            {{ u.is_active|yesno:"Active,Disabled" }}
+                        </span>
+                    </td>
+                    <td class="text-muted fs-sm">{{ u.created_at|date:"M j, Y" }}</td>
+                    <td>
+                        <div class="table-actions">
+                            <a href="{% url 'authentication:user_detail' u.id %}" class="btn btn-sm btn-outline-primary btn-icon" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            {% if u.id != request.user.id %}
+                            <button class="btn btn-sm btn-outline-secondary btn-icon" data-toggle-user="{{ u.id }}" title="{{ u.is_active|yesno:'Disable,Enable' }}">
+                                <i class="fas {{ u.is_active|yesno:'fa-ban,fa-check' }}"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7">
+                    <div class="empty-state">
+                        <i class="fas fa-users"></i>
+                        <p>No users found.</p>
+                    </div>
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

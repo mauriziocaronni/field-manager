@@ -1,0 +1,155 @@
+{% extends 'base/base.html' %}
+
+{% block title %}{% if case %}Edit Case{% else %}New Case{% endif %}{% endblock %}
+{% block page_title %}{% if case %}Edit Case{% else %}New Case{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if case %}Edit {{ case.case_number }}{% else %}New Case{% endif %}</h1>
+        <p class="page-subtitle">{% if case %}Update case details{% else %}Create a new intervention request{% endif %}</p>
+    </div>
+    <a href="{% if case %}{% url 'cases:case_detail' case.id %}{% else %}{% url 'cases:case_list' %}{% endif %}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left"></i> Back
+    </a>
+</div>
+
+<div style="max-width:800px;">
+    <form method="post">
+        {% csrf_token %}
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-folder"></i> Case Details</span></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Title <span class="required">*</span></label>
+                    <input type="text" name="title" class="form-control" value="{{ case.title|default:'' }}" required placeholder="Short case title">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description <span class="required">*</span></label>
+                    <textarea name="description" class="form-control" rows="4" required placeholder="Full description of the issue or request">{{ case.description|default:'' }}</textarea>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Customer <span class="required">*</span></label>
+                        <select name="customer" class="form-control" required>
+                            <option value="">— Select Customer —</option>
+                            {% for c in customers %}
+                            <option value="{{ c.id }}" {% if case.customer_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Case Manager</label>
+                        <select name="case_manager" class="form-control">
+                            <option value="">— Unassigned —</option>
+                            {% for cm in case_managers %}
+                            <option value="{{ cm.id }}" {% if case.case_manager_id == cm.id %}selected{% endif %}>{{ cm.full_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Intervention Type <span class="required">*</span></label>
+                        <input type="text" name="intervention_type" class="form-control"
+                               value="{{ case.intervention_type|default:'' }}"
+                               list="intervention_type_list"
+                               required placeholder="e.g. damage_assessment">
+                        <datalist id="intervention_type_list">
+                            {% for it in intervention_types %}
+                            <option value="{{ it.code }}">{{ it.label }}</option>
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Priority <span class="required">*</span></label>
+                        <select name="priority" class="form-control" required>
+                            {% for value, label in priority_choices %}
+                            <option value="{{ value }}" {% if case.priority == value or not case and value == 'medium' %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                {% if case %}
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Status</label>
+                        <select name="status" class="form-control">
+                            {% for value, label in status_choices %}
+                            <option value="{{ value }}" {% if case.status == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Source</label>
+                        <select name="source" class="form-control">
+                            {% for value, label in source_choices %}
+                            <option value="{{ value }}" {% if case.source == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-map-marker-alt"></i> Location</span></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Site Address <span class="required">*</span></label>
+                    <textarea name="site_address" class="form-control" rows="2" required placeholder="Full site address">{{ case.site_address|default:'' }}</textarea>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Latitude</label>
+                        <input type="number" name="site_lat" class="form-control" step="0.0000001"
+                               value="{{ case.site_lat|default:'' }}" placeholder="41.9028">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Longitude</label>
+                        <input type="number" name="site_lng" class="form-control" step="0.0000001"
+                               value="{{ case.site_lng|default:'' }}" placeholder="12.4964">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-calendar-alt"></i> Timeline & SLA</span></div>
+            <div class="card-body">
+                <div class="form-grid cols-3">
+                    <div class="form-group">
+                        <label class="form-label">Incident Date</label>
+                        <input type="date" name="incident_date" class="form-control"
+                               value="{{ case.incident_date|date:'Y-m-d'|default:'' }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Est. Duration (min)</label>
+                        <input type="number" name="estimated_duration" class="form-control"
+                               value="{{ case.estimated_duration|default:'' }}" placeholder="120" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">SLA Deadline</label>
+                        <input type="datetime-local" name="sla_deadline" class="form-control"
+                               value="{{ case.sla_deadline|date:'Y-m-d\\TH:i'|default:'' }}">
+                    </div>
+                </div>
+                {% if case and case.status == 'closed' or request.POST.status == 'closed' %}
+                <div class="form-group">
+                    <label class="form-label">Closure Notes</label>
+                    <textarea name="closure_notes" class="form-control" rows="3">{{ case.closure_notes|default:'' }}</textarea>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fas fa-save"></i> {% if case %}Save Changes{% else %}Create Case{% endif %}
+            </button>
+            <a href="{% if case %}{% url 'cases:case_detail' case.id %}{% else %}{% url 'cases:case_list' %}{% endif %}" class="btn btn-outline-secondary btn-lg">
+                Cancel
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends 'base/base.html' %}
+
+{% block title %}{% if creating %}New User{% else %}{{ profile_user.full_name }}{% endif %}{% endblock %}
+{% block page_title %}{% if creating %}New User{% else %}{{ profile_user.full_name }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{% if creating %}Create New User{% else %}{{ profile_user.full_name }}{% endif %}</h1>
+        <p class="page-subtitle">{% if not creating %}{{ profile_user.get_role_display }} — {{ profile_user.email }}{% endif %}</p>
+    </div>
+    <a href="{% url 'authentication:user_list' %}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Users
+    </a>
+</div>
+
+<div style="max-width:700px;">
+    <div class="card">
+        <div class="card-header">
+            <span><i class="fas fa-user-edit"></i> {% if creating %}User Details{% else %}Edit User{% endif %}</span>
+            {% if not creating %}
+            <div class="d-flex gap-2">
+                <span class="badge badge-{{ profile_user.is_active|yesno:'success,secondary' }}" data-user-active="{{ profile_user.id }}">
+                    {{ profile_user.is_active|yesno:"Active,Disabled" }}
+                </span>
+            </div>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">First Name <span class="required">*</span></label>
+                        <input type="text" name="first_name" class="form-control"
+                               value="{{ profile_user.first_name|default:'' }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Last Name <span class="required">*</span></label>
+                        <input type="text" name="last_name" class="form-control"
+                               value="{{ profile_user.last_name|default:'' }}" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email <span class="required">*</span></label>
+                    <input type="email" name="email" class="form-control"
+                           value="{{ profile_user.email|default:'' }}"
+                           {% if not creating %}readonly{% endif %} required>
+                </div>
+                {% if creating %}
+                <div class="form-group">
+                    <label class="form-label">Initial Password <span class="required">*</span></label>
+                    <input type="password" name="password" class="form-control" placeholder="Minimum 8 characters" required>
+                    <div class="form-hint">The user should change this on first login.</div>
+                </div>
+                {% endif %}
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Role <span class="required">*</span></label>
+                        <select name="role" class="form-control" required>
+                            {% for value, label in role_choices %}
+                            <option value="{{ value }}" {% if profile_user.role == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Phone</label>
+                        <input type="tel" name="phone" class="form-control"
+                               value="{{ profile_user.phone|default:'' }}" placeholder="+1 555 000 0000">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Customer</label>
+                    <select name="customer_id" class="form-control">
+                        <option value="">— None —</option>
+                        {% for c in customers %}
+                        <option value="{{ c.id }}" {% if profile_user.customer_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="form-hint">Required for Customer Contact role.</div>
+                </div>
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> {% if creating %}Create User{% else %}Save Changes{% endif %}
+                    </button>
+                    {% if not creating and profile_user.id != request.user.id %}
+                    <button type="button" class="btn btn-outline-secondary" data-toggle-user="{{ profile_user.id }}">
+                        <i class="fas {{ profile_user.is_active|yesno:'fa-ban,fa-check' }}"></i>
+                        {{ profile_user.is_active|yesno:"Disable Account,Enable Account" }}
+                    </button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if not creating %}
+    <div class="card">
+        <div class="card-header"><span><i class="fas fa-key"></i> Reset Password</span></div>
+        <div class="card-body">
+            <form id="resetPasswordForm">
+                {% csrf_token %}
+                <div class="d-flex gap-2 align-items-end">
+                    <div class="form-group" style="flex:1; margin-bottom:0;">
+                        <label class="form-label">New Password</label>
+                        <input type="password" id="new_password" name="new_password" class="form-control"
+                               placeholder="Enter new password" required>
+                    </div>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="fas fa-key"></i> Reset
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if not creating %}
+<script>
+document.getElementById('resetPasswordForm')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const newPwd = document.getElementById('new_password').value;
+    if (!newPwd) return;
+    ajaxPost(
+        '{% url "authentication:user_reset_password" profile_user.id %}',
+        { new_password: newPwd },
+        function(data) { showToast(data.message, 'success'); document.getElementById('new_password').value = ''; },
+        function(data) { showToast(data.message || 'Error.', 'danger'); }
+    );
+});
+</script>
+{% endif %}
+{% endblock %}

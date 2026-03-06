@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Field Manager{% endblock %} — Field Manager</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+{% if user.is_authenticated %}
+<div class="wrapper">
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-icon"><i class="fas fa-hard-hat"></i></div>
+            <div class="sidebar-brand-text">
+                Field Manager
+                <small>Intervention Platform</small>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="sidebar-section-title">Main</div>
+            <a href="{% url 'cases:dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                <i class="fas fa-tachometer-alt"></i>
+                <span class="nav-label">Dashboard</span>
+            </a>
+
+            {% if user.can_manage_cases %}
+            <div class="sidebar-section-title">Operations</div>
+            <a href="{% url 'cases:case_list' %}" class="nav-link {% if 'case_list' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-folder-open"></i>
+                <span class="nav-label">Cases</span>
+            </a>
+            <a href="{% url 'cases:intervention_list' %}" class="nav-link {% if 'intervention' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-tools"></i>
+                <span class="nav-label">Interventions</span>
+            </a>
+            <a href="{% url 'cases:customer_list' %}" class="nav-link {% if 'customer' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-building"></i>
+                <span class="nav-label">Customers</span>
+            </a>
+            <a href="{% url 'cases:media_list' %}" class="nav-link {% if 'media_list' in request.resolver_match.url_name or 'media_ai_detail' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-images"></i>
+                <span class="nav-label">Media</span>
+            </a>
+            {% endif %}
+
+            {% if user.is_field_technician %}
+            <div class="sidebar-section-title">My Work</div>
+            <a href="{% url 'cases:intervention_list' %}" class="nav-link {% if 'intervention' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-clipboard-list"></i>
+                <span class="nav-label">My Interventions</span>
+            </a>
+            <a href="{% url 'cases:case_list' %}" class="nav-link {% if 'case_list' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-folder-open"></i>
+                <span class="nav-label">Cases</span>
+            </a>
+            <a href="{% url 'cases:media_list' %}" class="nav-link {% if 'media_list' in request.resolver_match.url_name or 'media_ai_detail' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-images"></i>
+                <span class="nav-label">Media</span>
+            </a>
+            {% endif %}
+
+            {% if user.is_customer_contact %}
+            <div class="sidebar-section-title">My Cases</div>
+            <a href="{% url 'cases:case_list' %}" class="nav-link {% if 'case_list' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-folder-open"></i>
+                <span class="nav-label">Cases</span>
+            </a>
+            {% endif %}
+
+            {% if user.is_admin %}
+            <div class="sidebar-section-title">Admin</div>
+            <a href="{% url 'authentication:user_list' %}" class="nav-link {% if 'user' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-users"></i>
+                <span class="nav-label">Users</span>
+            </a>
+            <a href="{% url 'cases:kpi_dashboard' %}" class="nav-link {% if 'kpi' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-chart-bar"></i>
+                <span class="nav-label">KPI Dashboard</span>
+            </a>
+            <a href="{% url 'cases:process_list' %}" class="nav-link {% if 'process' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fas fa-tasks"></i>
+                <span class="nav-label">Processes</span>
+            </a>
+            <a href="/admin/" class="nav-link" target="_blank">
+                <i class="fas fa-cog"></i>
+                <span class="nav-label">Django Admin</span>
+            </a>
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="sidebar-user">
+                <div class="sidebar-user-avatar">{{ user.first_name|slice:":1" }}{{ user.last_name|slice:":1" }}</div>
+                <div class="sidebar-user-info">
+                    <div class="sidebar-user-name">{{ user.full_name }}</div>
+                    <div class="sidebar-user-role">{{ user.get_role_display }}</div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-content" id="mainContent">
+        <!-- Topbar -->
+        <header class="topbar">
+            <button class="topbar-toggle" id="sidebarToggle" title="Toggle sidebar">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div class="topbar-breadcrumb">
+                {% block breadcrumb %}<strong>{% block page_title %}{% endblock %}</strong>{% endblock %}
+            </div>
+            <div class="topbar-actions">
+                <!-- Notifications -->
+                <div data-dropdown>
+                    <button class="topbar-icon-btn" data-dropdown-trigger title="Notifications">
+                        <i class="fas fa-bell"></i>
+                        {% if unread_notifications %}<span class="badge-dot"></span>{% endif %}
+                    </button>
+                    <div data-dropdown-menu style="min-width:260px;">
+                        <div style="padding:0.75rem 1rem; font-weight:700; font-size:0.85rem; border-bottom:1px solid var(--gray-200);">
+                            Notifications
+                        </div>
+                        {% if unread_notifications %}
+                        <div class="dropdown-item">
+                            <i class="fas fa-circle text-primary"></i>
+                            <span>{{ unread_notifications }} unread notification{{ unread_notifications|pluralize }}</span>
+                        </div>
+                        {% else %}
+                        <div class="dropdown-item text-muted">
+                            <i class="fas fa-check-circle"></i> All caught up!
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- User menu -->
+                <div data-dropdown>
+                    <div class="topbar-user" data-dropdown-trigger>
+                        <div class="topbar-user-avatar">{{ user.first_name|slice:":1" }}{{ user.last_name|slice:":1" }}</div>
+                        <span class="topbar-user-name">{{ user.first_name }}</span>
+                        <i class="fas fa-chevron-down" style="font-size:0.7rem; color:var(--gray-400);"></i>
+                    </div>
+                    <div data-dropdown-menu>
+                        <a href="{% url 'authentication:profile' %}" class="dropdown-item">
+                            <i class="fas fa-user"></i> Profile
+                        </a>
+                        {% if user.is_admin %}
+                        <a href="{% url 'authentication:user_list' %}" class="dropdown-item">
+                            <i class="fas fa-users"></i> Manage Users
+                        </a>
+                        {% endif %}
+                        <div class="dropdown-divider"></div>
+                        <form method="post" action="{% url 'authentication:logout' %}">
+                            {% csrf_token %}
+                            <button type="submit" class="dropdown-item">
+                                <i class="fas fa-sign-out-alt"></i> Logout
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Alerts -->
+        <div style="padding: 1rem 1.5rem 0;">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">
+                {% if message.tags == 'success' %}<i class="fas fa-check-circle"></i>
+                {% elif message.tags == 'error' or message.tags == 'danger' %}<i class="fas fa-exclamation-circle"></i>
+                {% elif message.tags == 'warning' %}<i class="fas fa-exclamation-triangle"></i>
+                {% else %}<i class="fas fa-info-circle"></i>{% endif %}
+                <span>{{ message }}</span>
+                <button class="alert-close" type="button">×</button>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Page Content -->
+        <main class="content">
+            {% block content %}{% endblock %}
+        </main>
+    </div><!-- /main-content -->
+</div><!-- /wrapper -->
+
+{% else %}
+{% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="{% static 'js/scripts.js' %}"></script>
+{% block extra_js %}{% endblock %}
+
+{% if wxa_agent_id %}
+<div id="wxo-chat-shell" class="wxo-floating-chat">
+  <div id="wxo-chat-handle" class="wxo-floating-chat__header" title="Trascina per spostare">
+    <div class="wxo-floating-chat__title">
+      <i class="fas fa-robot"></i>
+      <span>Case Assistant</span>
+    </div>
+    <div class="wxo-floating-chat__actions">
+      <button type="button" id="wxo-chat-snap-left" class="wxo-floating-chat__action" title="Aggancia a sinistra"><i class="fas fa-align-left"></i></button>
+      <button type="button" id="wxo-chat-snap-right" class="wxo-floating-chat__action" title="Aggancia a destra"><i class="fas fa-align-right"></i></button>
+      <button type="button" id="wxo-chat-min" class="wxo-floating-chat__action" title="Minimizza"><i class="fas fa-window-minimize"></i></button>
+      <button type="button" id="wxo-chat-max" class="wxo-floating-chat__action" title="Massimizza / ripristina"><i class="fas fa-expand-arrows-alt"></i></button>
+      <button type="button" id="wxo-chat-reset" class="wxo-floating-chat__action wxo-floating-chat__reset" title="Ripristina posizione e dimensione"><i class="fas fa-expand"></i></button>
+    </div>
+  </div>
+  <div class="wxo-floating-chat__body" id="wxo-root"></div>
+</div>
+<script>
+(function () {
+  if (window.initWxoFloatingShell) {
+    window.initWxoFloatingShell({
+      shellId: 'wxo-chat-shell',
+      handleId: 'wxo-chat-handle',
+      resetId: 'wxo-chat-reset',
+      minId: 'wxo-chat-min',
+      maxId: 'wxo-chat-max',
+      snapLeftId: 'wxo-chat-snap-left',
+      snapRightId: 'wxo-chat-snap-right',
+      storageKey: 'fm_wxo_chat_shell_state',
+      desktopWidth: 460,
+      desktopHeight: 640,
+      tabletWidth: 420,
+      tabletHeight: 560,
+      defaultRight: 24,
+      defaultBottom: 24,
+    });
+  }
+
+  window.wxOConfiguration = {
+    orchestrationID: "{{ wxa_orchestration_id }}",
+    hostURL:         "{{ wxa_host_url }}",
+    rootElementID:   "wxo-root",
+    showLauncher:    false,
+    chatOptions: { agentId: "{{ wxa_agent_id }}" },
+  };
+
+  var s = document.createElement('script');
+  s.src = window.wxOConfiguration.hostURL + '/wxoLoader.js?embed=true';
+  s.addEventListener('load', function () { wxoLoader.init(); });
+  document.head.appendChild(s);
+})();
+</script>
+{% endif %}
+
+</body>
+</html>

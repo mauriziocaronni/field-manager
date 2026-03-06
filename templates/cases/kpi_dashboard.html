@@ -1,0 +1,147 @@
+{% extends 'base/base.html' %}
+
+{% block title %}KPI Dashboard{% endblock %}
+{% block page_title %}KPI Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">KPI Dashboard</h1>
+        <p class="page-subtitle">Platform performance overview</p>
+    </div>
+</div>
+
+<!-- Top Stats -->
+<div class="stat-cards">
+    <div class="stat-card">
+        <div class="stat-icon primary"><i class="fas fa-folder-open"></i></div>
+        <div><div class="stat-value">{{ total_cases }}</div><div class="stat-label">Total Cases</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon info"><i class="fas fa-calendar-plus"></i></div>
+        <div><div class="stat-value">{{ cases_this_month }}</div><div class="stat-label">This Month</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon warning"><i class="fas fa-hourglass-half"></i></div>
+        <div><div class="stat-value">{{ open_cases }}</div><div class="stat-label">Open Cases</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon success"><i class="fas fa-check-circle"></i></div>
+        <div><div class="stat-value">{{ closed_cases }}</div><div class="stat-label">Closed Cases</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon danger"><i class="fas fa-exclamation-triangle"></i></div>
+        <div><div class="stat-value">{{ critical_open }}</div><div class="stat-label">Critical Open</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon info"><i class="fas fa-tools"></i></div>
+        <div><div class="stat-value">{{ total_interventions }}</div><div class="stat-label">Total Interventions</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon success"><i class="fas fa-flag-checkered"></i></div>
+        <div><div class="stat-value">{{ completed_interventions }}</div><div class="stat-label">Completed</div></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon warning"><i class="fas fa-spinner"></i></div>
+        <div><div class="stat-value">{{ active_interventions }}</div><div class="stat-label">Active Now</div></div>
+    </div>
+</div>
+
+{% include 'cases/_analytics_charts.html' %}
+
+<div class="detail-grid">
+    <!-- Left column -->
+    <div>
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-chart-bar"></i> Cases by Status</span></div>
+            <div class="card-body">
+                {% for item in status_distribution %}
+                {% if total_cases > 0 %}
+                <div class="kpi-bar">
+                    <div class="kpi-bar-label">{{ item.label }}</div>
+                    <div class="kpi-bar-track">
+                        <div class="kpi-bar-fill" data-width="{% widthratio item.count total_cases 100 %}"
+                             style="width:0; background:var(--primary);"></div>
+                    </div>
+                    <div class="kpi-bar-value">{{ item.count }}</div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-exclamation-circle"></i> Open Cases by Priority</span></div>
+            <div class="card-body">
+                {% for item in priority_distribution %}
+                <div class="kpi-bar">
+                    <div class="kpi-bar-label">{{ item.label }}</div>
+                    <div class="kpi-bar-track">
+                        <div class="kpi-bar-fill"
+                             data-width="{% if open_cases > 0 %}{% widthratio item.count open_cases 100 %}{% else %}0{% endif %}"
+                             style="width:0; {% if item.priority == 'critical' %}background:var(--danger);{% elif item.priority == 'high' %}background:var(--warning);{% elif item.priority == 'medium' %}background:var(--primary);{% else %}background:var(--gray-400);{% endif %}">
+                        </div>
+                    </div>
+                    <div class="kpi-bar-value">{{ item.count }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right column -->
+    <div>
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-building"></i> Top Customers by Cases</span></div>
+            <div class="card-body">
+                {% for c in top_customers %}
+                <div class="kpi-bar">
+                    <div class="kpi-bar-label text-truncate" style="width:130px;">{{ c.name }}</div>
+                    <div class="kpi-bar-track">
+                        <div class="kpi-bar-fill" data-width="{% if top_customers.0.case_count > 0 %}{% widthratio c.case_count top_customers.0.case_count 100 %}{% else %}0{% endif %}"
+                             style="width:0; background:var(--info);"></div>
+                    </div>
+                    <div class="kpi-bar-value">{{ c.case_count }}</div>
+                </div>
+                {% empty %}
+                <div class="empty-state" style="padding:1rem 0;"><p>No customer data.</p></div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-user-hard-hat"></i> Field Technician Activity</span></div>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Technician</th>
+                            <th>Total</th>
+                            <th>Completed</th>
+                            <th>Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in technician_stats %}
+                        <tr>
+                            <td>{{ t.full_name }}</td>
+                            <td>{{ t.total }}</td>
+                            <td>{{ t.completed }}</td>
+                            <td>
+                                {% if t.total > 0 %}
+                                <span class="badge badge-success">{% widthratio t.completed t.total 100 %}%</span>
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted" style="text-align:center; padding:1rem;">No data.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

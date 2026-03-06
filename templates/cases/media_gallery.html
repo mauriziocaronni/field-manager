@@ -1,0 +1,339 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Media Gallery{% endblock %}
+{% block page_title %}Media Gallery{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Media Gallery</h1>
+        <p class="page-subtitle">
+            Intervention on case <a href="{% url 'cases:case_detail' intervention.case.id %}"><strong>{{ intervention.case.case_number }}</strong></a>
+            &nbsp;·&nbsp; {{ media|length }} file{{ media|length|pluralize }}
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-success" onclick="document.getElementById('galleryUploadPanel').classList.toggle('d-none')">
+            <i class="fas fa-cloud-upload-alt"></i> Upload
+        </button>
+        <a href="{% url 'cases:intervention_detail' intervention.id %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Intervention
+        </a>
+    </div>
+</div>
+
+<!-- Upload Panel -->
+<div class="card d-none" id="galleryUploadPanel" style="margin-bottom:1.5rem;">
+    <div class="card-header"><span><i class="fas fa-cloud-upload-alt"></i> Upload Files</span></div>
+    <div class="card-body">
+        <div id="galleryDropZone" style="border:2px dashed var(--gray-300); border-radius:var(--radius); padding:2rem 1rem; text-align:center; cursor:pointer; transition:border-color 0.2s;" onclick="document.getElementById('galleryFileInput').click()">
+            <i class="fas fa-cloud-upload-alt" style="font-size:2rem; color:var(--gray-400);"></i>
+            <p style="margin:0.5rem 0 0; color:var(--gray-500);">Drag &amp; drop files here, or <strong>click to select</strong></p>
+            <input type="file" id="galleryFileInput" multiple style="display:none;">
+        </div>
+        <div id="galleryFileQueue" style="display:none; margin-top:1rem;">
+            <ul id="galleryFileList" style="list-style:none; padding:0; margin:0 0 0.75rem;"></ul>
+            <button class="btn btn-primary" id="galleryUploadBtn" style="width:100%;">
+                <i class="fas fa-upload"></i> Upload (<span id="galleryFileCount">0</span>)
+            </button>
+        </div>
+        <div id="galleryFeedback" style="display:none; margin-top:0.75rem; text-align:center; font-size:0.85rem;"></div>
+    </div>
+</div>
+
+<!-- Type Filter -->
+<div class="filters-bar">
+    <form method="get" style="display:contents;">
+        <div class="filter-group">
+            <label>Media Type</label>
+            <select name="type" class="form-control">
+                <option value="">All Types</option>
+                {% for value, label in media_types %}
+                <option value="{{ value }}" {% if type_filter == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Filter</button>
+            <a href="{% url 'cases:media_gallery' intervention.id %}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
+        </div>
+    </form>
+</div>
+
+{% if media %}
+<div class="media-grid">
+    {% for m in media %}
+    {% url 'cases:media_serve' m.id as serve_url %}
+    <div class="media-card" id="media-card-{{ m.id }}">
+
+        <!-- Thumbnail -->
+        <div class="media-card-thumb" {% if m.media_type == 'image' %}style="padding:0;overflow:hidden;"{% endif %}>
+            {% if m.media_type == 'image' %}
+            <img src="{{ serve_url }}" loading="lazy" alt="{{ m.original_filename }}"
+                 style="width:100%;height:100%;object-fit:cover;cursor:zoom-in;"
+                 onclick="openImageModal('{{ serve_url|escapejs }}', '{{ m.original_filename|escapejs }}')">
+            {% else %}
+            <i class="fas {{ m.media_icon }}"></i>
+            {% endif %}
+        </div>
+
+        <!-- Body -->
+        <div class="media-card-body">
+            <div class="media-card-name" title="{{ m.original_filename }}">{{ m.original_filename }}</div>
+            <div class="media-card-meta">
+                <span class="badge badge-light" style="font-size:0.65rem;">{{ m.get_media_type_display }}</span>
+                {{ m.size_formatted }}
+                <span class="badge badge-{{ m.sync_status|yesno:'success,warning,primary,danger'|default:'secondary' }}" style="font-size:0.65rem;">
+                    {{ m.sync_status }}
+                </span>
+            </div>
+            <div class="text-muted" style="font-size:0.72rem; margin-top:0.25rem;">
+                {{ m.acquired_at|date:"M j, Y H:i" }}
+            </div>
+
+            {% if m.media_type == 'audio' %}
+            <div style="margin-top:0.6rem;">
+                <audio controls preload="none" style="width:100%; height:36px;">
+                    <source src="{{ serve_url }}" type="{{ m.mime_type }}">
+                </audio>
+            </div>
+            {% endif %}
+
+            {% if m.ai_classification %}
+            <div style="margin-top:0.4rem;">
+                <span class="badge badge-primary" style="font-size:0.68rem;">
+                    <i class="fas fa-robot"></i> {{ m.ai_classification }}
+                </span>
+            </div>
+            {% endif %}
+
+            {% if m.ai_description %}
+            <div class="media-card-ai">
+                <strong style="font-size:0.72rem; color:var(--primary);">AI Description:</strong><br>
+                {{ m.ai_description|truncatechars:200 }}
+            </div>
+            {% endif %}
+
+            {% if m.ai_transcription %}
+            <div class="media-card-ai">
+                <strong style="font-size:0.72rem; color:var(--primary);">Transcript:</strong><br>
+                {{ m.ai_transcription|truncatechars:200 }}
+            </div>
+            {% endif %}
+
+            <!-- Action buttons -->
+            <div style="display:flex; gap:0.4rem; margin-top:0.6rem; flex-wrap:wrap;">
+                {% if m.media_type == 'image' %}
+                <button class="btn btn-sm btn-outline-info" style="flex:1; font-size:0.75rem;"
+                        onclick="openImageModal('{{ serve_url|escapejs }}', '{{ m.original_filename|escapejs }}')">
+                    <i class="fas fa-eye"></i> View
+                </button>
+                {% elif m.media_type == 'video' %}
+                <button class="btn btn-sm btn-outline-info" style="flex:1; font-size:0.75rem;"
+                        onclick="openVideoModal('{{ serve_url|escapejs }}', '{{ m.mime_type|escapejs }}', '{{ m.original_filename|escapejs }}')">
+                    <i class="fas fa-play"></i> Play
+                </button>
+                {% elif m.media_type == 'document' %}
+                {% if m.mime_type|slice:":5" == "text/" or m.mime_type == "application/json" %}
+                <button class="btn btn-sm btn-outline-info" style="flex:1; font-size:0.75rem;"
+                        onclick="openTextModal('{{ serve_url|escapejs }}', '{{ m.original_filename|escapejs }}')">
+                    <i class="fas fa-eye"></i> View
+                </button>
+                {% endif %}
+                {% endif %}
+
+                <a href="{{ serve_url }}?dl=1" class="btn btn-sm btn-outline-primary" style="flex:1; font-size:0.75rem; min-width:70px;">
+                    <i class="fas fa-download"></i>
+                </a>
+                <a href="{% url 'cases:media_ai_detail' m.id %}" class="btn btn-sm btn-outline-info" style="font-size:0.75rem;" title="AI Analysis">
+                    <i class="fas fa-robot"></i>
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-danger" style="font-size:0.75rem;"
+                        data-media-id="{{ m.id }}" data-delete-url="{% url 'cases:media_delete' m.id %}"
+                        onclick="deleteMedia('{{ m.id }}', '{% url "cases:media_delete" m.id %}')">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body">
+        <div class="empty-state">
+            <i class="fas fa-images"></i>
+            <p>No media files found{% if type_filter %} for this type{% endif %}.</p>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if intervention.ai_summary %}
+<div class="card" style="margin-top:1.5rem;">
+    <div class="card-header" style="background:var(--primary-light);">
+        <span><i class="fas fa-robot text-primary"></i> AI Intervention Summary</span>
+        <span class="badge badge-primary">Generated by AI</span>
+    </div>
+    <div class="card-body">
+        <div style="white-space:pre-line; font-size:0.9rem; line-height:1.8;">{{ intervention.ai_summary }}</div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Media viewer modal -->
+<div id="mediaModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:9999; align-items:center; justify-content:center; padding:1rem;"
+     onclick="if(event.target===this) closeModal()">
+    <div style="background:#fff; border-radius:var(--radius); max-width:92vw; max-height:92vh; overflow:auto; position:relative; padding:1.25rem 1.25rem 1rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.75rem; gap:1rem;">
+            <strong id="modalTitle" style="font-size:0.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:80%;"></strong>
+            <button onclick="closeModal()" style="background:none; border:none; font-size:1.6rem; cursor:pointer; line-height:1; color:var(--gray-500); flex-shrink:0;">&times;</button>
+        </div>
+        <div id="modalBody"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var CSRF_TOKEN = '{{ csrf_token }}';
+
+/* ── Modal helpers ──────────────────────────────────────────── */
+function openImageModal(url, name) {
+    document.getElementById('modalTitle').textContent = name;
+    document.getElementById('modalBody').innerHTML =
+        '<img src="' + url + '" alt="" style="max-width:85vw; max-height:80vh; display:block; margin:auto; border-radius:var(--radius);">';
+    document.getElementById('mediaModal').style.display = 'flex';
+}
+
+function openVideoModal(url, mime, name) {
+    document.getElementById('modalTitle').textContent = name;
+    document.getElementById('modalBody').innerHTML =
+        '<video controls autoplay style="max-width:85vw; max-height:78vh; display:block; margin:auto; border-radius:var(--radius);">' +
+        '<source src="' + url + '" type="' + mime + '">' +
+        'Il browser non supporta la riproduzione video.' +
+        '</video>';
+    document.getElementById('mediaModal').style.display = 'flex';
+}
+
+function openTextModal(url, name) {
+    document.getElementById('modalTitle').textContent = name;
+    document.getElementById('modalBody').innerHTML =
+        '<div style="text-align:center; padding:2rem; color:var(--gray-500);"><i class="fas fa-spinner fa-spin"></i> Caricamento…</div>';
+    document.getElementById('mediaModal').style.display = 'flex';
+    fetch(url)
+        .then(function (r) { return r.text(); })
+        .then(function (text) {
+            var pre = document.createElement('pre');
+            pre.style.cssText = 'max-width:80vw; max-height:72vh; overflow:auto; white-space:pre-wrap; word-break:break-all; font-size:0.82rem; line-height:1.5; background:var(--gray-100); padding:1rem; border-radius:var(--radius); margin:0;';
+            pre.textContent = text;
+            var body = document.getElementById('modalBody');
+            body.innerHTML = '';
+            body.appendChild(pre);
+        })
+        .catch(function () {
+            document.getElementById('modalBody').innerHTML = '<p style="color:var(--danger); padding:1rem;">Impossibile caricare il contenuto del file.</p>';
+        });
+}
+
+function closeModal() {
+    var body = document.getElementById('modalBody');
+    body.querySelectorAll('video, audio').forEach(function (el) { el.pause(); });
+    body.innerHTML = '';
+    document.getElementById('mediaModal').style.display = 'none';
+}
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeModal();
+});
+
+/* ── Delete ─────────────────────────────────────────────────── */
+function deleteMedia(mediaId, url) {
+    if (!confirm('Eliminare questo file? L\'azione non è reversibile.')) return;
+    fetch(url, {
+        method: 'POST',
+        headers: {'X-CSRFToken': CSRF_TOKEN},
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+        if (data.success) {
+            var card = document.getElementById('media-card-' + mediaId);
+            if (card) card.remove();
+        } else {
+            alert('Errore: ' + (data.message || 'Impossibile eliminare il file.'));
+        }
+    })
+    .catch(function () { alert('Errore di rete durante l\'eliminazione.'); });
+}
+
+/* ── Upload ─────────────────────────────────────────────────── */
+(function () {
+    var dropZone = document.getElementById('galleryDropZone');
+    var fileInput = document.getElementById('galleryFileInput');
+    var fileQueue = document.getElementById('galleryFileQueue');
+    var fileList = document.getElementById('galleryFileList');
+    var fileCount = document.getElementById('galleryFileCount');
+    var uploadBtn = document.getElementById('galleryUploadBtn');
+    var feedback = document.getElementById('galleryFeedback');
+    var selectedFiles = [];
+
+    function updateQueue(files) {
+        selectedFiles = Array.from(files);
+        fileList.innerHTML = '';
+        selectedFiles.forEach(function (f) {
+            var li = document.createElement('li');
+            li.style.cssText = 'padding:0.3rem 0; font-size:0.83rem; border-bottom:1px solid var(--gray-200);';
+            li.innerHTML = '<i class="fas fa-file" style="color:var(--gray-400); margin-right:0.4rem;"></i>' +
+                '<span>' + f.name + '</span>' +
+                '<span style="float:right; color:var(--gray-500);">' + formatSize(f.size) + '</span>';
+            fileList.appendChild(li);
+        });
+        fileCount.textContent = selectedFiles.length;
+        fileQueue.style.display = selectedFiles.length ? 'block' : 'none';
+    }
+
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+        if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
+        return (bytes / 1073741824).toFixed(1) + ' GB';
+    }
+
+    fileInput.addEventListener('change', function () { updateQueue(this.files); });
+    dropZone.addEventListener('dragover', function (e) { e.preventDefault(); dropZone.style.borderColor = 'var(--primary)'; });
+    dropZone.addEventListener('dragleave', function () { dropZone.style.borderColor = 'var(--gray-300)'; });
+    dropZone.addEventListener('drop', function (e) { e.preventDefault(); dropZone.style.borderColor = 'var(--gray-300)'; updateQueue(e.dataTransfer.files); });
+
+    uploadBtn.addEventListener('click', function () {
+        if (!selectedFiles.length) return;
+        var formData = new FormData();
+        selectedFiles.forEach(function (f) { formData.append('files', f); });
+        uploadBtn.disabled = true;
+        feedback.style.display = 'block';
+        feedback.textContent = 'Caricamento in corso\u2026';
+        fetch('{% url "cases:media_upload" intervention.id %}', {
+            method: 'POST',
+            headers: {'X-CSRFToken': CSRF_TOKEN},
+            body: formData,
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (data.success) {
+                feedback.innerHTML = '<span style="color:var(--success)"><i class="fas fa-check-circle"></i> ' + data.count + ' file caricati.</span>';
+                selectedFiles = [];
+                fileQueue.style.display = 'none';
+                fileInput.value = '';
+                setTimeout(function () { location.reload(); }, 1200);
+            } else {
+                feedback.innerHTML = '<span style="color:var(--danger)"><i class="fas fa-times-circle"></i> ' + data.message + '</span>';
+                uploadBtn.disabled = false;
+            }
+        })
+        .catch(function () {
+            feedback.innerHTML = '<span style="color:var(--danger)"><i class="fas fa-times-circle"></i> Errore di caricamento.</span>';
+            uploadBtn.disabled = false;
+        });
+    });
+})();
+</script>
+{% endblock %}

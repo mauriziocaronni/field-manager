@@ -1,0 +1,356 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Intervention {{ intervention.id|stringformat:"s"|slice:":8" }}{% endblock %}
+{% block page_title %}Intervention Detail{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+#intervention-map {
+    height: 340px;
+    border-radius: 0 0 var(--radius) var(--radius);
+    z-index: 0;
+}
+.leaflet-popup-content { font-size: 0.82rem; }
+#map-geocode-bar {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--gray-200);
+    background: var(--gray-50, #f8f9fa);
+}
+#map-geocode-bar input {
+    flex: 1;
+    font-size: 0.82rem;
+}
+#map-geocode-bar button {
+    white-space: nowrap;
+    font-size: 0.78rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">
+            Intervention
+            <span class="badge badge-{{ intervention.status_color }}" style="font-size:0.8rem;vertical-align:middle;margin-left:0.5rem;">
+                {{ intervention.get_status_display }}
+            </span>
+        </h1>
+        <p class="page-subtitle">
+            Case: <a href="{% url 'cases:case_detail' intervention.case.id %}"><strong>{{ intervention.case.case_number }}</strong></a>
+            &nbsp;·&nbsp; {{ intervention.case.title|truncatechars:50 }}
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'cases:media_gallery' intervention.id %}" class="btn btn-outline-secondary">
+            <i class="fas fa-images"></i> Media ({{ intervention.media_count }})
+        </a>
+        <a href="{% url 'cases:intervention_list' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+    </div>
+</div>
+
+<div class="detail-grid">
+
+    <!-- ── LEFT COLUMN ── -->
+    <div>
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-info-circle"></i> Intervention Details</span></div>
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="detail-item">
+                        <div class="detail-label">Field Technician</div>
+                        <div class="detail-value">{{ intervention.field_technician.full_name }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Case Manager</div>
+                        <div class="detail-value">{{ intervention.case_manager.full_name }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Assigned At</div>
+                        <div class="detail-value">{{ intervention.assigned_at|date:"M j, Y H:i" }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Scheduled At</div>
+                        <div class="detail-value">{{ intervention.scheduled_at|date:"M j, Y H:i"|default:"—" }}</div>
+                    </div>
+                </div>
+                {% if intervention.site_address %}
+                <div class="detail-item" style="margin-top:.5rem;">
+                    <div class="detail-label"><i class="fas fa-map-marker-alt"></i> Site Address</div>
+                    <div class="detail-value">{{ intervention.site_address }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-clipboard-check"></i> On-Site Activity</span></div>
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="detail-item">
+                        <div class="detail-label">Check-in</div>
+                        <div class="detail-value">
+                            {% if intervention.checkin_at %}
+                                {{ intervention.checkin_at|date:"M j, Y H:i" }}
+                                {% if intervention.checkin_lat %}
+                                <br><small class="text-muted">GPS: {{ intervention.checkin_lat }}, {{ intervention.checkin_lng }}</small>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-muted">Not checked in</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Checkout</div>
+                        <div class="detail-value">
+                            {% if intervention.checkout_at %}
+                                {{ intervention.checkout_at|date:"M j, Y H:i" }}
+                                {% if intervention.duration_minutes %}
+                                <br><small class="text-muted">Duration: {{ intervention.duration_minutes }} min</small>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-muted">Not completed</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Outcome</div>
+                        <div class="detail-value">
+                            {% if intervention.outcome %}
+                                <span class="badge badge-secondary">{{ intervention.get_outcome_display }}</span>
+                            {% else %}—{% endif %}
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Estimated Cost</div>
+                        <div class="detail-value">
+                            {% if intervention.estimated_cost %}${{ intervention.estimated_cost }}{% else %}—{% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% if intervention.technician_notes %}
+                <div class="detail-item" style="margin-top:.5rem;">
+                    <div class="detail-label">Technician Notes</div>
+                    <div class="detail-value" style="white-space:pre-line;background:var(--gray-100);border-radius:var(--radius);padding:0.75rem;">{{ intervention.technician_notes }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if intervention.ai_summary %}
+        <div class="card">
+            <div class="card-header" style="background:var(--primary-light);">
+                <span><i class="fas fa-robot text-primary"></i> AI Summary</span>
+                <span class="badge badge-primary">AI Generated</span>
+            </div>
+            <div class="card-body">
+                <div style="white-space:pre-line;font-size:0.9rem;line-height:1.7;">{{ intervention.ai_summary }}</div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ── RIGHT COLUMN ── -->
+    <div>
+
+        <!-- Leaflet Map -->
+        <div class="card" style="overflow:hidden;">
+            <div class="card-header"><span><i class="fas fa-map-marked-alt"></i> Site Location</span></div>
+            <div id="map-geocode-bar">
+                <input id="mapAddressInput" class="form-control form-control-sm"
+                       placeholder="Address to locate…"
+                       value="{{ intervention.site_address|default:intervention.case.site_address|default:'' }}">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="mapGeocodeBtn">
+                    <i class="fas fa-search-location"></i> Locate
+                </button>
+            </div>
+            <div id="intervention-map"></div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ── Update Intervention — full width ── -->
+{% if user.can_manage_cases %}
+<div class="card" style="margin-top:1.25rem;">
+    <div class="card-header"><span><i class="fas fa-edit"></i> Update Intervention</span></div>
+    <div class="card-body">
+        <form method="post" action="{% url 'cases:intervention_update' intervention.id %}">
+            {% csrf_token %}
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0 1.25rem;">
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-control">
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}" {% if intervention.status == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Outcome</label>
+                    <select name="outcome" class="form-control">
+                        <option value="">— Select —</option>
+                        {% for value, label in outcome_choices %}
+                        <option value="{{ value }}" {% if intervention.outcome == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Scheduled At</label>
+                    <input type="datetime-local" name="scheduled_at" class="form-control"
+                           value="{{ intervention.scheduled_at|date:'Y-m-d\\TH:i'|default:'' }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Estimated Cost ($)</label>
+                    <input type="number" name="estimated_cost" class="form-control" step="0.01"
+                           value="{{ intervention.estimated_cost|default:'' }}">
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 2fr;gap:0 1.25rem;align-items:start;">
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-map-marker-alt"></i> Site Address</label>
+                    <input type="text" name="site_address" id="formSiteAddress" class="form-control"
+                           value="{{ intervention.site_address|default:'' }}"
+                           placeholder="Updated from map or typed manually">
+                    <input type="hidden" name="site_lat" id="formSiteLat" value="{{ intervention.site_lat|default:'' }}">
+                    <input type="hidden" name="site_lng" id="formSiteLng" value="{{ intervention.site_lng|default:'' }}">
+                    <small class="text-muted">Use the map to locate — coordinates save automatically.</small>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Technician Notes</label>
+                    <textarea name="technician_notes" class="form-control" rows="3">{{ intervention.technician_notes|default:'' }}</textarea>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="min-width:180px;">
+                <i class="fas fa-save"></i> Save Changes
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+    /* ── Map initial coordinates ── */
+    var siteLat  = {{ intervention.site_lat|default:"null" }};
+    var siteLng  = {{ intervention.site_lng|default:"null" }};
+    var caseLat  = {{ intervention.case.site_lat|default:"null" }};
+    var caseLng  = {{ intervention.case.site_lng|default:"null" }};
+    var chkLat   = {{ intervention.checkin_lat|default:"null" }};
+    var chkLng   = {{ intervention.checkin_lng|default:"null" }};
+    var siteAddr = document.getElementById('mapAddressInput').value.trim();
+
+    var initLat = siteLat || caseLat || 45.4642;
+    var initLng = siteLng || caseLng || 9.1900;
+    var initZoom = (siteLat || caseLat) ? 15 : 5;
+
+    /* ── Init map ── */
+    var map = L.map('intervention-map', { zoomControl: true }).setView([initLat, initLng], initZoom);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+    }).addTo(map);
+
+    /* ── Custom icons ── */
+    function makeIcon(color) {
+        return L.divIcon({
+            className: '',
+            html: '<div style="width:28px;height:28px;border-radius:50% 50% 50% 0;background:' + color +
+                  ';border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);transform:rotate(-45deg);"></div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 28],
+            popupAnchor: [0, -30],
+        });
+    }
+
+    var siteIcon  = makeIcon('#0066CC');
+    var chkIcon   = makeIcon('#28a745');
+
+    /* ── Markers ── */
+    var siteMarker = null;
+
+    function placeSiteMarker(lat, lng, label) {
+        if (siteMarker) map.removeLayer(siteMarker);
+        siteMarker = L.marker([lat, lng], { icon: siteIcon })
+            .addTo(map)
+            .bindPopup('<strong><i class="fas fa-map-marker-alt"></i> Planned Site</strong><br>' + (label || ''));
+        map.setView([lat, lng], 15);
+        /* update hidden form fields */
+        var fl = document.getElementById('formSiteLat');
+        var fg = document.getElementById('formSiteLng');
+        if (fl) fl.value = lat;
+        if (fg) fg.value = lng;
+    }
+
+    if (siteLat && siteLng) {
+        placeSiteMarker(siteLat, siteLng, siteAddr);
+    } else if (caseLat && caseLng) {
+        placeSiteMarker(caseLat, caseLng, siteAddr);
+    }
+
+    if (chkLat && chkLng) {
+        L.marker([chkLat, chkLng], { icon: chkIcon })
+            .addTo(map)
+            .bindPopup('<strong><i class="fas fa-sign-in-alt"></i> Actual Check-in</strong>');
+    }
+
+    /* ── Geocode via Nominatim ── */
+    function geocodeAddress(addr) {
+        if (!addr) return;
+        var btn = document.getElementById('mapGeocodeBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(addr), {
+            headers: { 'Accept-Language': 'en' }
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (data && data.length) {
+                var lat = parseFloat(data[0].lat);
+                var lng = parseFloat(data[0].lon);
+                placeSiteMarker(lat, lng, data[0].display_name);
+                /* sync form address field */
+                var fa = document.getElementById('formSiteAddress');
+                if (fa && !fa.value) fa.value = addr;
+            } else {
+                alert('Address not found. Try a more complete address.');
+            }
+        })
+        .catch(function () { alert('Geocoding error. Check your connection.'); })
+        .finally(function () {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-search-location"></i> Locate';
+        });
+    }
+
+    document.getElementById('mapGeocodeBtn').addEventListener('click', function () {
+        geocodeAddress(document.getElementById('mapAddressInput').value.trim());
+    });
+    document.getElementById('mapAddressInput').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); geocodeAddress(this.value.trim()); }
+    });
+
+    /* Auto-geocode if no coordinates and address is present */
+    if (!siteLat && !caseLat && siteAddr) {
+        geocodeAddress(siteAddr);
+    }
+
+    /* Keep map synced when clicking: update site marker on map click */
+    map.on('click', function (e) {
+        placeSiteMarker(e.latlng.lat, e.latlng.lng, 'Custom pin');
+    });
+
+    /* Invalidate map size in case it rendered in a hidden container */
+    setTimeout(function () { map.invalidateSize(); }, 200);
+})();
+</script>
+{% endblock %}

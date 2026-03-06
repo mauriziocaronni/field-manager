@@ -1,0 +1,218 @@
+{# ── Analytics Charts — include in dashboard and kpi_dashboard ── #}
+<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:1.25rem;margin-bottom:1.5rem;">
+
+  {# 1 — Doughnut: Cases by Status #}
+  <div class="card">
+    <div class="card-header">
+      <span><i class="fas fa-chart-pie"></i> Cases by Status</span>
+    </div>
+    <div class="card-body" style="position:relative;height:280px;">
+      <canvas id="chartStatus"></canvas>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;padding-bottom:3rem;">
+        <div id="chartStatusTotal" style="font-size:2.1rem;font-weight:700;color:var(--gray-800);line-height:1;"></div>
+        <div style="font-size:0.62rem;color:var(--gray-400);text-transform:uppercase;letter-spacing:.08em;margin-top:.3rem;">Total Cases</div>
+      </div>
+    </div>
+  </div>
+
+  {# 2 — Horizontal Bar: Open Cases by Priority #}
+  <div class="card">
+    <div class="card-header">
+      <span><i class="fas fa-exclamation-triangle"></i> Open Cases by Priority</span>
+    </div>
+    <div class="card-body" style="height:280px;">
+      <canvas id="chartPriority"></canvas>
+    </div>
+  </div>
+
+  {# 3 — Area Line: Monthly Case Trend #}
+  <div class="card">
+    <div class="card-header">
+      <span><i class="fas fa-chart-line"></i> Monthly Case Trend</span>
+      <span style="font-size:0.72rem;color:var(--gray-400);font-weight:400;">last 6 months</span>
+    </div>
+    <div class="card-body" style="height:280px;">
+      <canvas id="chartMonthly"></canvas>
+    </div>
+  </div>
+
+  {# 4 — Grouped Bar: Technician Performance #}
+  <div class="card">
+    <div class="card-header">
+      <span><i class="fas fa-user-hard-hat"></i> Technician Performance</span>
+    </div>
+    <div class="card-body" style="height:280px;">
+      <canvas id="chartTech"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  function initCharts() {
+    var sL = {{ chart_status_labels|safe }};
+    var sD = {{ chart_status_data|safe }};
+    var pL = {{ chart_priority_labels|safe }};
+    var pD = {{ chart_priority_data|safe }};
+    var mL = {{ chart_months|safe }};
+    var mD = {{ chart_monthly_counts|safe }};
+    var tN = {{ chart_tech_names|safe }};
+    var tT = {{ chart_tech_total|safe }};
+    var tC = {{ chart_tech_completed|safe }};
+
+    Chart.defaults.font.family = "'Inter','Segoe UI',system-ui,sans-serif";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#8492a6';
+
+    var EASE = { duration: 900, easing: 'easeInOutQuart' };
+    var GRID = { color: 'rgba(0,0,0,0.045)' };
+    var statusColors = ['#0066CC','#17a2b8','#ffc107','#28a745','#adb5bd'];
+    var priorityColors = ['#dc3545','#fd7e14','#0066CC','#adb5bd'];
+
+    /* ── 1. Doughnut — Status ── */
+    var total = sD.reduce(function (a, b) { return a + b; }, 0);
+    var el1 = document.getElementById('chartStatusTotal');
+    if (el1) el1.textContent = total;
+    var c1 = document.getElementById('chartStatus');
+    if (c1) {
+      new Chart(c1, {
+        type: 'doughnut',
+        data: {
+          labels: sL,
+          datasets: [{
+            data: sD,
+            backgroundColor: statusColors,
+            borderWidth: 4,
+            borderColor: '#fff',
+            hoverOffset: 14,
+            hoverBorderWidth: 0,
+          }]
+        },
+        options: {
+          cutout: '74%',
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: EASE,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { padding: 16, usePointStyle: true, pointStyle: 'circle', font: { size: 11 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  return '  ' + ctx.label + ': ' + ctx.raw + (total ? ' (' + Math.round(ctx.raw / total * 100) + '%)' : '');
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    /* ── 2. Horizontal Bar — Priority ── */
+    var c2 = document.getElementById('chartPriority');
+    if (c2) {
+      new Chart(c2, {
+        type: 'bar',
+        data: {
+          labels: pL,
+          datasets: [{
+            label: 'Open Cases',
+            data: pD,
+            backgroundColor: priorityColors,
+            borderRadius: 8,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: EASE,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, grid: GRID, ticks: { precision: 0 } },
+            y: { grid: { display: false }, ticks: { font: { size: 12, weight: '600' } } }
+          }
+        }
+      });
+    }
+
+    /* ── 3. Area Line — Monthly Trend ── */
+    var c3 = document.getElementById('chartMonthly');
+    if (c3) {
+      var grad = c3.getContext('2d').createLinearGradient(0, 0, 0, 250);
+      grad.addColorStop(0, 'rgba(0,102,204,.22)');
+      grad.addColorStop(1, 'rgba(0,102,204,.01)');
+      new Chart(c3, {
+        type: 'line',
+        data: {
+          labels: mL,
+          datasets: [{
+            label: 'Cases Created',
+            data: mD,
+            fill: true,
+            backgroundColor: grad,
+            borderColor: '#0066CC',
+            borderWidth: 2.5,
+            tension: 0.42,
+            pointBackgroundColor: '#0066CC',
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2.5,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: EASE,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, grid: GRID, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+
+    /* ── 4. Grouped Bar — Technician Performance ── */
+    var c4 = document.getElementById('chartTech');
+    if (c4) {
+      new Chart(c4, {
+        type: 'bar',
+        data: {
+          labels: tN,
+          datasets: [
+            { label: 'Total', data: tT, backgroundColor: 'rgba(0,102,204,.5)', borderRadius: 6, borderSkipped: false },
+            { label: 'Completed', data: tC, backgroundColor: 'rgba(40,167,69,.65)', borderRadius: 6, borderSkipped: false }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: EASE,
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, pointStyle: 'circle', padding: 16 } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxRotation: 25, font: { size: 10 } } },
+            y: { beginAtZero: true, grid: GRID, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+  }
+
+  if (typeof Chart !== 'undefined') {
+    initCharts();
+  } else {
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
+    s.onload = initCharts;
+    document.head.appendChild(s);
+  }
+})();
+</script>

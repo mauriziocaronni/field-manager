@@ -1,0 +1,203 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Media Processes{% endblock %}
+{% block page_title %}Media Processes{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Media Processes</h1>
+        <p class="page-subtitle">WXO pipeline executions for uploaded media files</p>
+    </div>
+</div>
+
+<!-- Status counters -->
+<div style="display:flex; gap:1rem; margin-bottom:1.5rem; flex-wrap:wrap;">
+    {% for status, label, count in status_counts %}
+    <div class="card" style="flex:1; min-width:130px; padding:0;">
+        <div class="card-body" style="padding:1rem; text-align:center;">
+            <div style="font-size:1.6rem; font-weight:700; color:var(--{% if status == 'completed' %}success{% elif status == 'running' %}warning{% elif status == 'failed' %}danger{% else %}gray-500{% endif %});">
+                {{ count }}
+            </div>
+            <div style="font-size:0.78rem; color:var(--gray-500); text-transform:uppercase; letter-spacing:0.04em;">{{ label }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Filter bar -->
+<div class="filters-bar" style="margin-bottom:1rem;">
+    <form method="get" style="display:contents;">
+        <div class="filter-group">
+            <label>Status</label>
+            <select name="status" class="form-control">
+                <option value="">All Statuses</option>
+                {% for value, label in status_choices %}
+                <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Filter</button>
+            <a href="{% url 'cases:process_list' %}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
+        </div>
+    </form>
+</div>
+
+{% if processes %}
+<div class="card">
+    <div class="card-body" style="padding:0;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.87rem;">
+            <thead>
+                <tr style="background:var(--gray-50); border-bottom:1px solid var(--gray-200);">
+                    <th style="padding:0.75rem 1rem; text-align:left; font-weight:600; color:var(--gray-600);">File</th>
+                    <th style="padding:0.75rem 1rem; text-align:left; font-weight:600; color:var(--gray-600);">Case / Intervention</th>
+                    <th style="padding:0.75rem 1rem; text-align:left; font-weight:600; color:var(--gray-600);">Type</th>
+                    <th style="padding:0.75rem 1rem; text-align:left; font-weight:600; color:var(--gray-600);">Status</th>
+                    <th style="padding:0.75rem 1rem; text-align:left; font-weight:600; color:var(--gray-600);">Started</th>
+                    <th style="padding:0.75rem 1rem; text-align:left; font-weight:600; color:var(--gray-600);">Duration</th>
+                    <th style="padding:0.75rem 1rem; text-align:left; font-weight:600; color:var(--gray-600);">Created</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for proc in processes %}
+                <tr style="border-bottom:1px solid var(--gray-100); {% if forloop.last %}border-bottom:none;{% endif %}"
+                    class="{% cycle 'row-even' 'row-odd' %}">
+                    <!-- File info -->
+                    <td style="padding:0.75rem 1rem; max-width:220px;">
+                        <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500;" title="{{ proc.media.original_filename }}">
+                            <i class="fas {{ proc.media.media_icon }}" style="color:var(--gray-400); margin-right:0.35rem;"></i>
+                            {{ proc.media.original_filename }}
+                        </div>
+                        <div style="font-size:0.72rem; color:var(--gray-500); margin-top:0.15rem;">
+                            {{ proc.media.size_formatted }} &nbsp;·&nbsp; {{ proc.media.mime_type }}
+                        </div>
+                    </td>
+
+                    <!-- Case / Intervention -->
+                    <td style="padding:0.75rem 1rem;">
+                        {% with i=proc.media.site_intervention %}
+                        <a href="{% url 'cases:case_detail' i.case.id %}" style="font-weight:500; text-decoration:none;">
+                            {{ i.case.case_number }}
+                        </a>
+                        <div style="font-size:0.72rem; color:var(--gray-500);">
+                            <a href="{% url 'cases:intervention_detail' i.id %}" style="color:var(--gray-500);">
+                                Intervention
+                            </a>
+                        </div>
+                        {% endwith %}
+                    </td>
+
+                    <!-- Media type -->
+                    <td style="padding:0.75rem 1rem;">
+                        <span class="badge badge-light" style="font-size:0.72rem;">{{ proc.media.get_media_type_display }}</span>
+                    </td>
+
+                    <!-- Status -->
+                    <td style="padding:0.75rem 1rem;">
+                        <span class="badge badge-{{ proc.status_color }}" style="font-size:0.78rem;">
+                            {% if proc.status == 'running' %}<i class="fas fa-spinner fa-spin" style="margin-right:0.3rem;"></i>{% endif %}
+                            {{ proc.get_status_display }}
+                        </span>
+                        {% if proc.error_message %}
+                        <div style="margin-top:0.3rem; font-size:0.72rem; color:var(--danger); max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ proc.error_message }}">
+                            <i class="fas fa-exclamation-circle"></i> {{ proc.error_message|truncatechars:60 }}
+                        </div>
+                        {% endif %}
+                    </td>
+
+                    <!-- Started -->
+                    <td style="padding:0.75rem 1rem; color:var(--gray-600);">
+                        {% if proc.started_at %}
+                        {{ proc.started_at|date:"M j, H:i:s" }}
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+
+                    <!-- Duration -->
+                    <td style="padding:0.75rem 1rem; color:var(--gray-600);">
+                        {% if proc.pipeline_result.timing.total_s %}
+                        {{ proc.pipeline_result.timing.total_s }}s
+                        {% elif proc.started_at and proc.completed_at %}
+                        {% with dur=proc.completed_at|timeuntil:proc.started_at %}{{ dur }}{% endwith %}
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+
+                    <!-- Created -->
+                    <td style="padding:0.75rem 1rem; color:var(--gray-500); font-size:0.82rem;">
+                        {{ proc.created_at|date:"M j, Y H:i" }}
+                    </td>
+                </tr>
+
+                {% if proc.status == 'completed' and proc.pipeline_result %}
+                <tr style="background:var(--gray-50); border-bottom:1px solid var(--gray-100);">
+                    <td colspan="7" style="padding:0.5rem 1rem 0.75rem 2rem;">
+                        <details style="font-size:0.8rem;">
+                            <summary style="cursor:pointer; color:var(--primary); outline:none;">
+                                <i class="fas fa-robot" style="margin-right:0.3rem;"></i> Pipeline result
+                            </summary>
+                            <pre style="margin:0.5rem 0 0; padding:0.75rem; background:#fff; border:1px solid var(--gray-200); border-radius:var(--radius); font-size:0.75rem; overflow-x:auto; max-height:300px; white-space:pre-wrap; word-break:break-all;">{{ proc.pipeline_result|pprint }}</pre>
+                        </details>
+                    </td>
+                </tr>
+                {% endif %}
+
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if processes.has_other_pages %}
+<div class="pagination-wrapper" style="margin-top:1rem;">
+    <nav>
+        <ul class="pagination">
+            {% if processes.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}page={{ processes.previous_page_number }}">
+                    <i class="fas fa-chevron-left"></i>
+                </a>
+            </li>
+            {% endif %}
+            {% for num in processes.paginator.page_range %}
+            <li class="page-item {% if num == processes.number %}active{% endif %}">
+                <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}page={{ num }}">{{ num }}</a>
+            </li>
+            {% endfor %}
+            {% if processes.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?{% if status_filter %}status={{ status_filter }}&{% endif %}page={{ processes.next_page_number }}">
+                    <i class="fas fa-chevron-right"></i>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+</div>
+{% endif %}
+
+{% else %}
+<div class="card">
+    <div class="card-body">
+        <div class="empty-state">
+            <i class="fas fa-tasks"></i>
+            <p>No process records found{% if status_filter %} for this status{% endif %}.</p>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Auto-refresh page every 10s if there are running processes
+{% for proc in processes %}{% if proc.status == 'running' %}
+setTimeout(function() { location.reload(); }, 10000);
+{% endif %}{% endfor %}
+</script>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends 'base/base.html' %}
+
+{% block title %}Media{% endblock %}
+{% block page_title %}Media{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Media</h1>
+        <p class="page-subtitle">All uploaded media files across interventions</p>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="filters-bar">
+    <form method="get" style="display:contents;">
+        <div class="filter-group">
+            <label>Search</label>
+            <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Filename, case, AI tag…" style="min-width:200px;">
+        </div>
+        <div class="filter-group">
+            <label>Type</label>
+            <select name="type" class="form-control">
+                <option value="">All Types</option>
+                {% for value, label in media_types %}
+                <option value="{{ value }}" {% if type_filter == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label>AI Status</label>
+            <select name="ai" class="form-control">
+                <option value="">All</option>
+                <option value="processed" {% if ai_filter == 'processed' %}selected{% endif %}>Processed</option>
+                <option value="pending" {% if ai_filter == 'pending' %}selected{% endif %}>Pending</option>
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Filter</button>
+            <a href="{% url 'cases:media_list' %}" class="btn btn-outline-secondary"><i class="fas fa-times"></i></a>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-body" style="padding:0;">
+        {% if page_obj.object_list %}
+        <div style="overflow-x:auto;">
+            <table class="table" style="margin:0;">
+                <thead>
+                    <tr>
+                        <th style="width:2.5rem;"></th>
+                        <th>File</th>
+                        <th>Case</th>
+                        <th>Intervention</th>
+                        <th>Size</th>
+                        <th>Date</th>
+                        <th>AI Status</th>
+                        <th style="width:5rem;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in page_obj %}
+                    {% url 'cases:media_ai_detail' m.id as ai_url %}
+                    <tr>
+                        <td style="text-align:center; vertical-align:middle;">
+                            <i class="fas {{ m.media_icon }}" style="color:var(--gray-400); font-size:1.1rem;"></i>
+                        </td>
+                        <td style="vertical-align:middle;">
+                            <div style="font-size:0.85rem; font-weight:600; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ m.original_filename }}">
+                                {{ m.original_filename }}
+                            </div>
+                            <div style="font-size:0.72rem; color:var(--gray-500); margin-top:0.1rem;">
+                                <span class="badge badge-light" style="font-size:0.65rem;">{{ m.get_media_type_display }}</span>
+                                {% if m.mime_type %}&nbsp;{{ m.mime_type }}{% endif %}
+                            </div>
+                        </td>
+                        <td style="vertical-align:middle;">
+                            <a href="{% url 'cases:case_detail' m.site_intervention.case.id %}" style="font-size:0.85rem; font-weight:600;">
+                                {{ m.site_intervention.case.case_number }}
+                            </a>
+                            <div style="font-size:0.72rem; color:var(--gray-500);">{{ m.site_intervention.case.customer.name }}</div>
+                        </td>
+                        <td style="vertical-align:middle;">
+                            <a href="{% url 'cases:intervention_detail' m.site_intervention.id %}" style="font-size:0.82rem;">
+                                #{{ m.site_intervention.id|stringformat:"s"|slice:":8" }}…
+                            </a>
+                        </td>
+                        <td style="vertical-align:middle; font-size:0.82rem; white-space:nowrap; color:var(--gray-600);">
+                            {{ m.size_formatted }}
+                        </td>
+                        <td style="vertical-align:middle; font-size:0.8rem; white-space:nowrap; color:var(--gray-600);">
+                            {{ m.acquired_at|date:"M j, Y" }}<br>
+                            <span style="font-size:0.72rem;">{{ m.acquired_at|date:"H:i" }}</span>
+                        </td>
+                        <td style="vertical-align:middle;">
+                            {% if m.ai_processed_at %}
+                                <span class="badge badge-success" style="font-size:0.7rem;"><i class="fas fa-robot"></i> Processed</span>
+                                {% if m.ai_classification %}
+                                <div style="font-size:0.7rem; color:var(--gray-500); margin-top:0.2rem;">{{ m.ai_classification }}</div>
+                                {% endif %}
+                            {% elif m.sync_status == 'uploading' or m.sync_status == 'pending' %}
+                                <span class="badge badge-warning" style="font-size:0.7rem;"><i class="fas fa-clock"></i> Pending</span>
+                            {% else %}
+                                <span class="badge badge-secondary" style="font-size:0.7rem;">{{ m.sync_status }}</span>
+                            {% endif %}
+                        </td>
+                        <td style="vertical-align:middle; text-align:right;">
+                            <a href="{{ ai_url }}" class="btn btn-sm btn-outline-primary" title="AI Analysis">
+                                <i class="fas fa-robot"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:0.75rem 1rem; border-top:1px solid var(--gray-200);">
+            <div style="font-size:0.82rem; color:var(--gray-500);">
+                {{ page_obj.paginator.count }} file{{ page_obj.paginator.count|pluralize }}
+                &nbsp;·&nbsp; Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+            </div>
+            <div style="display:flex; gap:0.3rem;">
+                {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}{% if type_filter %}&type={{ type_filter }}{% endif %}{% if ai_filter %}&ai={{ ai_filter }}{% endif %}{% if search %}&q={{ search }}{% endif %}" class="btn btn-sm btn-outline-secondary">&laquo;</a>
+                {% endif %}
+                {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}{% if type_filter %}&type={{ type_filter }}{% endif %}{% if ai_filter %}&ai={{ ai_filter }}{% endif %}{% if search %}&q={{ search }}{% endif %}" class="btn btn-sm btn-outline-secondary">&raquo;</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="empty-state" style="padding:3rem;">
+            <i class="fas fa-images"></i>
+            <p>No media files found{% if type_filter or ai_filter or search %} matching filters{% endif %}.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

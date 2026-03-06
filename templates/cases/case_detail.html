@@ -1,0 +1,285 @@
+{% extends 'base/base.html' %}
+
+{% block title %}{{ case.case_number }}{% endblock %}
+{% block page_title %}{{ case.case_number }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ case.case_number }}</h1>
+        <p class="page-subtitle">
+            {{ case.intervention_type|title }} &nbsp;·&nbsp; {{ case.customer.name }}
+            &nbsp;·&nbsp; Created {{ case.created_at|date:"M j, Y" }}
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        {% if user.can_manage_cases %}
+        <a href="{% url 'cases:case_update' case.id %}" class="btn btn-outline-secondary">
+            <i class="fas fa-edit"></i> Edit
+        </a>
+        <a href="{% url 'cases:intervention_create' %}?case_id={{ case.id }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Add Intervention
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="detail-grid">
+
+    <!-- LEFT COLUMN -->
+    <div>
+        <!-- Status bar -->
+        <div class="card" style="padding:1rem 1.25rem;">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-3">
+                    <span id="caseStatusBadge" class="badge badge-{{ case.status_color }}" style="font-size:0.85rem; padding:0.4rem 0.9rem;">
+                        {{ case.get_status_display }}
+                    </span>
+                    <span class="badge badge-{{ case.priority_color }}">{{ case.get_priority_display }}</span>
+                    {% if case.sla_deadline %}
+                    <span class="badge badge-light"><i class="fas fa-clock"></i> SLA: {{ case.sla_deadline|date:"M j, Y H:i" }}</span>
+                    {% endif %}
+                </div>
+                {% if user.can_manage_cases and case.status != 'closed' %}
+                <div class="d-flex gap-1">
+                    {% for value, label in status_choices %}
+                    {% if value != case.status %}
+                    <button class="btn btn-sm btn-outline-secondary" data-case-status-btn="{{ case.id }}" data-new-status="{{ value }}">
+                        → {{ label }}
+                    </button>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header" style="cursor:pointer; user-select:none;" onclick="toggleCaseInfo()">
+                <span><i class="fas fa-info-circle"></i> Case Information</span>
+                <i class="fas fa-chevron-up" id="caseInfoChevron" style="color:var(--gray-400); transition:transform 0.25s;"></i>
+            </div>
+            <div class="card-body" id="caseInfoBody">
+                <div class="detail-item">
+                    <div class="detail-label">Title</div>
+                    <div class="detail-value large">{{ case.title }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Description</div>
+                    <div class="detail-value" style="white-space:pre-line;">{{ case.description }}</div>
+                </div>
+                <hr>
+                <div class="form-grid">
+                    <div class="detail-item">
+                        <div class="detail-label">Customer</div>
+                        <div class="detail-value">
+                            <a href="{% url 'cases:customer_detail' case.customer.id %}">{{ case.customer.name }}</a>
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Case Manager</div>
+                        <div class="detail-value">{{ case.case_manager.full_name|default:"Unassigned" }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Customer Contact</div>
+                        <div class="detail-value">{{ case.customer_contact.full_name|default:"—" }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Source</div>
+                        <div class="detail-value">{{ case.get_source_display }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Incident Date</div>
+                        <div class="detail-value">{{ case.incident_date|date:"M j, Y"|default:"—" }}</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Est. Duration</div>
+                        <div class="detail-value">{% if case.estimated_duration %}{{ case.estimated_duration }} min{% else %}—{% endif %}</div>
+                    </div>
+                </div>
+                <hr>
+                <div class="detail-item">
+                    <div class="detail-label"><i class="fas fa-map-marker-alt"></i> Site Address</div>
+                    <div class="detail-value">{{ case.site_address }}</div>
+                </div>
+                {% if case.site_lat and case.site_lng %}
+                <div class="detail-item">
+                    <div class="detail-label">Coordinates</div>
+                    <div class="detail-value fs-sm text-muted">{{ case.site_lat }}, {{ case.site_lng }}</div>
+                </div>
+                {% endif %}
+                {% if case.site_address %}
+                {{ case.site_address|json_script:"caseAddrData" }}
+                <div id="caseMap" style="height:280px; border-radius:var(--radius); overflow:hidden; margin-top:0.85rem;"></div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if case.closure_notes %}
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-flag-checkered"></i> Closure Notes</span></div>
+            <div class="card-body">
+                <p style="white-space:pre-line;">{{ case.closure_notes }}</p>
+                {% if case.closed_at %}<p class="text-muted fs-sm">Closed on {{ case.closed_at|date:"M j, Y H:i" }}</p>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Interventions -->
+        <div class="card">
+            <div class="card-header">
+                <span><i class="fas fa-tools"></i> Site Interventions ({{ interventions|length }})</span>
+                {% if user.can_manage_cases %}
+                <a href="{% url 'cases:intervention_create' %}?case_id={{ case.id }}" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-plus"></i> New
+                </a>
+                {% endif %}
+            </div>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr><th>Technician</th><th>Status</th><th>Scheduled</th><th>Outcome</th><th>Media</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        {% for i in interventions %}
+                        <tr>
+                            <td>{{ i.field_technician.full_name }}</td>
+                            <td><span class="badge badge-{{ i.status_color }}">{{ i.get_status_display }}</span></td>
+                            <td class="fs-sm">{{ i.scheduled_at|date:"M j, Y H:i"|default:"—" }}</td>
+                            <td>
+                                {% if i.outcome %}
+                                <span class="badge badge-secondary">{{ i.get_outcome_display }}</span>
+                                {% else %}—{% endif %}
+                            </td>
+                            <td class="text-muted fs-sm">{{ i.media_count }} file{{ i.media_count|pluralize }}</td>
+                            <td>
+                                <a href="{% url 'cases:intervention_detail' i.id %}" class="btn btn-sm btn-outline-primary btn-icon">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6"><div class="empty-state" style="padding:1.5rem;"><i class="fas fa-tools"></i><p>No interventions assigned.</p></div></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div>
+        <div class="card">
+            <div class="card-header"><span><i class="fas fa-clock"></i> Timeline</span></div>
+            <div class="card-body">
+                <ul class="timeline">
+                    {% if case.closed_at %}
+                    <li class="timeline-item">
+                        <div class="timeline-time">{{ case.closed_at|date:"M j, Y H:i" }}</div>
+                        <div class="timeline-content"><strong>Case Closed</strong></div>
+                    </li>
+                    {% endif %}
+                    {% for i in interventions %}
+                    {% if i.checkout_at %}
+                    <li class="timeline-item">
+                        <div class="timeline-time">{{ i.checkout_at|date:"M j, Y H:i" }}</div>
+                        <div class="timeline-content">Intervention completed — {{ i.field_technician.full_name }}</div>
+                    </li>
+                    {% endif %}
+                    {% if i.checkin_at %}
+                    <li class="timeline-item">
+                        <div class="timeline-time">{{ i.checkin_at|date:"M j, Y H:i" }}</div>
+                        <div class="timeline-content">Technician checked in — {{ i.field_technician.full_name }}</div>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                    <li class="timeline-item">
+                        <div class="timeline-time">{{ case.created_at|date:"M j, Y H:i" }}</div>
+                        <div class="timeline-content"><strong>Case Opened</strong></div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span><i class="fas fa-paperclip"></i> Attachments ({{ attachments|length }})</span>
+            </div>
+            <div class="card-body">
+                {% for att in attachments %}
+                <div style="padding:0.5rem 0; border-bottom:1px solid var(--gray-200); font-size:0.85rem;">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fas fa-file-alt text-muted"></i>
+                        <div>
+                            <div class="fw-600">{{ att.filename }}</div>
+                            <div class="text-muted fs-sm">{{ att.uploaded_at|date:"M j, Y" }} · {{ att.uploaded_by.full_name|default:"—" }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-muted fs-sm" style="text-align:center; padding:1rem 0;">No attachments yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ── Collapsible Case Information ── */
+var _caseMap = null;
+
+function toggleCaseInfo() {
+    var body = document.getElementById('caseInfoBody');
+    var chevron = document.getElementById('caseInfoChevron');
+    var collapsed = body.style.display === 'none';
+    body.style.display = collapsed ? '' : 'none';
+    chevron.style.transform = collapsed ? '' : 'rotate(180deg)';
+    if (collapsed && _caseMap) {
+        setTimeout(function () { _caseMap.invalidateSize(); }, 50);
+    }
+}
+
+/* ── Site Map ── */
+(function () {
+    var mapEl = document.getElementById('caseMap');
+    if (!mapEl) return;
+
+    _caseMap = L.map('caseMap');
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19,
+    }).addTo(_caseMap);
+
+    {% if case.site_lat and case.site_lng %}
+    var lat = {{ case.site_lat }}, lng = {{ case.site_lng }};
+    _caseMap.setView([lat, lng], 15);
+    L.marker([lat, lng]).addTo(_caseMap)
+        .bindPopup('{{ case.site_address|escapejs }}').openPopup();
+
+    {% else %}
+    var addr = JSON.parse(document.getElementById('caseAddrData').textContent);
+    fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(addr) + '&format=json&limit=1')
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (data.length) {
+                var lat = parseFloat(data[0].lat), lng = parseFloat(data[0].lon);
+                _caseMap.setView([lat, lng], 14);
+                L.marker([lat, lng]).addTo(_caseMap).bindPopup(addr).openPopup();
+            } else {
+                mapEl.style.display = 'flex';
+                mapEl.style.alignItems = 'center';
+                mapEl.style.justifyContent = 'center';
+                mapEl.innerHTML = '<span style="color:var(--gray-400);font-size:0.85rem;"><i class="fas fa-map-marker-alt" style="margin-right:0.4rem;"></i>Indirizzo non trovato sulla mappa</span>';
+            }
+        });
+    {% endif %}
+})();
+</script>
+{% endblock %}

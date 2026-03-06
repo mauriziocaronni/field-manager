@@ -1,0 +1,11 @@
+obj_reader_agent	c9601bb3-4e50-46b4-b14f-ae7417c2e298
+output_agent	bfb56003-e0de-4c31-9243-a6a012bd1b05
+obj_mover_agent	4aa9099b-bdb1-40c9-8ff9-424e270b3367
+video_audio_agent	d910b4de-d44a-43f6-8ae4-5b8e0363dc37
+image_description_agent	93ed3749-e1c6-4136-98ea-ae8ecd0631b9
+image_agent	4e1b17f8-a6ef-4d46-84e2-a0f2ea017b0e
+doc_spreadsheet_data_unknown_agent	a8cd334a-8120-493f-a52b-109334c92077
+single_obj_analyzer_agent	d052da9d-d47e-45bb-b7a4-24dc9067035e
+object_analyzer_agent	1a37594f-0296-4a4b-a6b9-b4357493278a
+AskOrchestrate	369cf342-5869-46d4-9b10-9861d6fd2af1
+Case_Manager_Agent 7fda3faa-794c-40c6-85df-12831414de05 

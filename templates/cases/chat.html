@@ -1,0 +1,372 @@
+{% extends 'base/base.html' %}
+
+{% block title %}AI Chat{% endblock %}
+{% block page_title %}AI Chat{% endblock %}
+
+{% block extra_css %}
+{% if not embed_cfg %}
+<style>
+.chat-wrap {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 280px);
+    min-height: 360px;
+}
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+.chat-bubble {
+    max-width: 78%;
+    padding: 0.65rem 1rem;
+    border-radius: 1rem;
+    font-size: 0.88rem;
+    line-height: 1.65;
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+.chat-bubble.user {
+    align-self: flex-end;
+    background: var(--primary);
+    color: #fff;
+    border-bottom-right-radius: 0.25rem;
+}
+.chat-bubble.assistant {
+    align-self: flex-start;
+    background: var(--gray-100);
+    color: var(--gray-800);
+    border-bottom-left-radius: 0.25rem;
+}
+.chat-bubble.error {
+    align-self: flex-start;
+    background: #fef2f2;
+    color: var(--danger);
+    border: 1px solid #fecaca;
+    border-bottom-left-radius: 0.25rem;
+}
+.chat-meta {
+    font-size: 0.69rem;
+    color: var(--gray-400);
+    margin-top: 0.2rem;
+}
+.chat-meta.user  { text-align: right; }
+.chat-meta.assistant { text-align: left; }
+.chat-input-area {
+    border-top: 1px solid var(--gray-200);
+    padding: 0.85rem 1.25rem;
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-end;
+    background: #fff;
+    border-radius: 0 0 var(--radius) var(--radius);
+}
+#chatInput {
+    flex: 1;
+    resize: none;
+    min-height: 44px;
+    max-height: 160px;
+    overflow-y: auto;
+    line-height: 1.5;
+    font-size: 0.88rem;
+    padding: 0.55rem 0.85rem;
+}
+.chat-typing {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--gray-400);
+    font-size: 0.82rem;
+    padding: 0.5rem 0;
+}
+.chat-typing span {
+    width: 7px; height: 7px;
+    background: var(--gray-400);
+    border-radius: 50%;
+    animation: bounce 1.2s infinite;
+}
+.chat-typing span:nth-child(2) { animation-delay: 0.2s; }
+.chat-typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); }
+    30% { transform: translateY(-6px); }
+}
+</style>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="fas fa-comments" style="color:var(--primary);"></i> AI Chat</h1>
+        <p class="page-subtitle">Conversazione diretta con gli agenti WXO</p>
+    </div>
+</div>
+
+{% if embed_cfg %}
+{# ── WXO official embedded widget (demo / anonymous mode) ── #}
+<div id="wxo-page-chat-shell" class="wxo-floating-chat wxo-floating-chat--page">
+    <div id="wxo-page-chat-handle" class="wxo-floating-chat__header" title="Trascina per spostare">
+        <div class="wxo-floating-chat__title">
+            <i class="fas fa-comments"></i>
+            <span>AI Chat</span>
+        </div>
+        <div class="wxo-floating-chat__actions">
+            <button type="button" id="wxo-page-chat-snap-left" class="wxo-floating-chat__action" title="Aggancia a sinistra"><i class="fas fa-align-left"></i></button>
+            <button type="button" id="wxo-page-chat-snap-right" class="wxo-floating-chat__action" title="Aggancia a destra"><i class="fas fa-align-right"></i></button>
+            <button type="button" id="wxo-page-chat-min" class="wxo-floating-chat__action" title="Minimizza"><i class="fas fa-window-minimize"></i></button>
+            <button type="button" id="wxo-page-chat-max" class="wxo-floating-chat__action" title="Massimizza / ripristina"><i class="fas fa-expand-arrows-alt"></i></button>
+            <button type="button" id="wxo-page-chat-reset" class="wxo-floating-chat__action wxo-floating-chat__reset" title="Ripristina posizione e dimensione"><i class="fas fa-expand"></i></button>
+        </div>
+    </div>
+    <div class="wxo-floating-chat__body" id="root"></div>
+</div>
+
+{% else %}
+{# ── Custom chat UI (local WXO instance) ── #}
+
+<!-- Agent selector -->
+<div class="card" style="margin-bottom:1rem;">
+    <div class="card-body" style="padding:0.75rem 1.25rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
+        <label style="font-size:0.82rem; font-weight:600; color:var(--gray-600); white-space:nowrap; margin:0;">
+            <i class="fas fa-robot" style="margin-right:0.35rem;"></i>Agente:
+        </label>
+        <select id="agentSelect" class="form-control" style="max-width:340px;">
+            {% for agent in agents %}
+            <option value="{{ agent.id }}" data-name="{{ agent.name }}">{{ agent.label }}</option>
+            {% endfor %}
+        </select>
+        <button type="button" id="clearBtn" class="btn btn-outline-secondary btn-sm" style="white-space:nowrap;">
+            <i class="fas fa-trash-alt"></i> Nuova conversazione
+        </button>
+        <div id="threadInfo" style="font-size:0.72rem; color:var(--gray-400); margin-left:auto;"></div>
+    </div>
+</div>
+
+<!-- Chat window -->
+<div class="card chat-wrap">
+    <div class="chat-messages" id="chatMessages">
+        <div style="text-align:center; color:var(--gray-300); margin:auto;">
+            <i class="fas fa-robot" style="font-size:3rem; display:block; margin-bottom:0.75rem;"></i>
+            <span style="font-size:0.85rem;">Seleziona un agente e inizia a scrivere</span>
+        </div>
+    </div>
+    <div class="chat-input-area">
+        <textarea id="chatInput" class="form-control" placeholder="Scrivi un messaggio…" rows="1"></textarea>
+        <button id="sendBtn" class="btn btn-primary" style="height:44px; min-width:80px;">
+            <i class="fas fa-paper-plane"></i>
+        </button>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if embed_cfg %}
+{# ── WXO embed widget bootstrap ── #}
+<script>
+window.wxOConfiguration = {
+  orchestrationID: "{{ embed_cfg.orchestration_id }}",
+  hostURL:         "{{ embed_cfg.host_url }}",
+  rootElementID:   "root",
+  showLauncher:    false,
+  chatOptions: {
+    agentId: "{{ embed_cfg.agent_id }}",
+  },
+};
+
+if (window.initWxoFloatingShell) {
+  window.initWxoFloatingShell({
+    shellId: 'wxo-page-chat-shell',
+    handleId: 'wxo-page-chat-handle',
+    resetId: 'wxo-page-chat-reset',
+    minId: 'wxo-page-chat-min',
+    maxId: 'wxo-page-chat-max',
+    snapLeftId: 'wxo-page-chat-snap-left',
+    snapRightId: 'wxo-page-chat-snap-right',
+    storageKey: 'fm_wxo_page_chat_shell_state',
+    desktopWidth: 820,
+    desktopHeight: 820,
+    tabletWidth: 640,
+    tabletHeight: 700,
+    defaultRight: 24,
+    defaultBottom: 24,
+  });
+}
+
+setTimeout(function () {
+  var script = document.createElement('script');
+  script.src = window.wxOConfiguration.hostURL + '/wxoLoader.js?embed=true';
+  script.addEventListener('load', function () {
+    wxoLoader.init();
+  });
+  document.head.appendChild(script);
+}, 0);
+
+</script>
+
+{% else %}
+{# ── Custom chat JS (local WXO) ── #}
+<script>
+var CSRF_TOKEN = '{{ csrf_token }}';
+var SEND_URL   = '{% url "cases:chat_send" %}';
+
+var threadId    = '';
+var currentAgent = document.getElementById('agentSelect').value;
+var sending     = false;
+
+/* ── Helpers ── */
+function now() {
+    var d = new Date();
+    return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+}
+
+function appendBubble(role, text) {
+    var msgs = document.getElementById('chatMessages');
+
+    // Remove empty-state placeholder if present
+    var placeholder = msgs.querySelector('div[style*="margin:auto"]');
+    if (placeholder) placeholder.remove();
+
+    var wrap = document.createElement('div');
+    wrap.style.display = 'flex';
+    wrap.style.flexDirection = 'column';
+
+    var bubble = document.createElement('div');
+    bubble.className = 'chat-bubble ' + role;
+    bubble.textContent = text;
+
+    var meta = document.createElement('div');
+    meta.className = 'chat-meta ' + role;
+    meta.textContent = (role === 'user' ? 'Tu' : currentAgentLabel()) + ' · ' + now();
+
+    wrap.appendChild(bubble);
+    wrap.appendChild(meta);
+    msgs.appendChild(wrap);
+    msgs.scrollTop = msgs.scrollHeight;
+    return bubble;
+}
+
+function currentAgentLabel() {
+    var sel = document.getElementById('agentSelect');
+    return sel.options[sel.selectedIndex].text;
+}
+
+function showTyping() {
+    var msgs = document.getElementById('chatMessages');
+    var t = document.createElement('div');
+    t.className = 'chat-typing';
+    t.id = 'typingIndicator';
+    t.innerHTML = '<span></span><span></span><span></span><span style="margin-left:0.3rem;font-size:0.78rem;color:var(--gray-400);">L\'agente sta pensando…</span>';
+    msgs.appendChild(t);
+    msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeTyping() {
+    var t = document.getElementById('typingIndicator');
+    if (t) t.remove();
+}
+
+function updateThreadInfo() {
+    var el = document.getElementById('threadInfo');
+    if (threadId) {
+        el.textContent = 'Thread: ' + threadId.slice(0, 8) + '…';
+    } else {
+        el.textContent = '';
+    }
+}
+
+/* ── Send ── */
+function sendMessage() {
+    if (sending) return;
+    var input = document.getElementById('chatInput');
+    var text  = input.value.trim();
+    if (!text) return;
+
+    var agentId = document.getElementById('agentSelect').value;
+    currentAgent = agentId;
+
+    input.value = '';
+    input.style.height = 'auto';
+    sending = true;
+    document.getElementById('sendBtn').disabled = true;
+
+    appendBubble('user', text);
+    showTyping();
+
+    fetch(SEND_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': CSRF_TOKEN,
+        },
+        body: JSON.stringify({
+            agent_id:  agentId,
+            message:   text,
+            thread_id: threadId,
+        }),
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+        removeTyping();
+        if (data.error) {
+            appendBubble('error', '⚠ ' + data.error + (data.detail ? '\n' + data.detail : ''));
+        } else {
+            appendBubble('assistant', data.reply || '(nessuna risposta)');
+            threadId = data.thread_id || threadId;
+            updateThreadInfo();
+        }
+    })
+    .catch(function (err) {
+        removeTyping();
+        appendBubble('error', '⚠ Errore di rete: ' + err.message);
+    })
+    .finally(function () {
+        sending = false;
+        document.getElementById('sendBtn').disabled = false;
+        document.getElementById('chatInput').focus();
+    });
+}
+
+/* ── Clear conversation ── */
+document.getElementById('clearBtn').addEventListener('click', function () {
+    threadId = '';
+    updateThreadInfo();
+    var msgs = document.getElementById('chatMessages');
+    msgs.innerHTML = '<div style="text-align:center; color:var(--gray-300); margin:auto;">' +
+        '<i class="fas fa-robot" style="font-size:3rem; display:block; margin-bottom:0.75rem;"></i>' +
+        '<span style="font-size:0.85rem;">Seleziona un agente e inizia a scrivere</span></div>';
+});
+
+/* Reset thread on agent change */
+document.getElementById('agentSelect').addEventListener('change', function () {
+    if (this.value !== currentAgent) {
+        threadId = '';
+        updateThreadInfo();
+    }
+    currentAgent = this.value;
+});
+
+/* Send on button click */
+document.getElementById('sendBtn').addEventListener('click', sendMessage);
+
+/* Send on Enter (Shift+Enter = newline) */
+document.getElementById('chatInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+    }
+});
+
+/* Auto-resize textarea */
+document.getElementById('chatInput').addEventListener('input', function () {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 160) + 'px';
+});
+</script>
+{% endif %}
+{% endblock %}
