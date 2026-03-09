@@ -108,24 +108,11 @@
 </div>
 
 {% if embed_cfg %}
-{# ── WXO official embedded widget (demo / anonymous mode) ── #}
-<div id="wxo-page-chat-shell" class="wxo-floating-chat wxo-floating-chat--page">
-    <div id="wxo-page-chat-handle" class="wxo-floating-chat__header" title="Trascina per spostare">
-        <div class="wxo-floating-chat__title">
-            <i class="fas fa-comments"></i>
-            <span>AI Chat</span>
-        </div>
-        <div class="wxo-floating-chat__actions">
-            <button type="button" id="wxo-page-chat-snap-left" class="wxo-floating-chat__action" title="Aggancia a sinistra"><i class="fas fa-align-left"></i></button>
-            <button type="button" id="wxo-page-chat-snap-right" class="wxo-floating-chat__action" title="Aggancia a destra"><i class="fas fa-align-right"></i></button>
-            <button type="button" id="wxo-page-chat-min" class="wxo-floating-chat__action" title="Minimizza"><i class="fas fa-window-minimize"></i></button>
-            <button type="button" id="wxo-page-chat-max" class="wxo-floating-chat__action" title="Massimizza / ripristina"><i class="fas fa-expand-arrows-alt"></i></button>
-            <button type="button" id="wxo-page-chat-reset" class="wxo-floating-chat__action wxo-floating-chat__reset" title="Ripristina posizione e dimensione"><i class="fas fa-expand"></i></button>
-        </div>
-    </div>
-    <div class="wxo-floating-chat__body" id="root"></div>
+<div class="card" style="padding:1rem 1.25rem;">
+    <p style="margin:0; color:var(--gray-600); font-size:0.9rem;">
+        The Orchestrate assistant is available from the standard launcher in the bottom-right corner.
+    </p>
 </div>
-
 {% else %}
 {# ── Custom chat UI (local WXO instance) ── #}
 
@@ -166,50 +153,7 @@
 {% endblock %}
 
 {% block extra_js %}
-{% if embed_cfg %}
-{# ── WXO embed widget bootstrap ── #}
-<script>
-window.wxOConfiguration = {
-  orchestrationID: "{{ embed_cfg.orchestration_id }}",
-  hostURL:         "{{ embed_cfg.host_url }}",
-  rootElementID:   "root",
-  showLauncher:    false,
-  chatOptions: {
-    agentId: "{{ embed_cfg.agent_id }}",
-  },
-};
-
-if (window.initWxoFloatingShell) {
-  window.initWxoFloatingShell({
-    shellId: 'wxo-page-chat-shell',
-    handleId: 'wxo-page-chat-handle',
-    resetId: 'wxo-page-chat-reset',
-    minId: 'wxo-page-chat-min',
-    maxId: 'wxo-page-chat-max',
-    snapLeftId: 'wxo-page-chat-snap-left',
-    snapRightId: 'wxo-page-chat-snap-right',
-    storageKey: 'fm_wxo_page_chat_shell_state',
-    desktopWidth: 820,
-    desktopHeight: 820,
-    tabletWidth: 640,
-    tabletHeight: 700,
-    defaultRight: 24,
-    defaultBottom: 24,
-  });
-}
-
-setTimeout(function () {
-  var script = document.createElement('script');
-  script.src = window.wxOConfiguration.hostURL + '/wxoLoader.js?embed=true';
-  script.addEventListener('load', function () {
-    wxoLoader.init();
-  });
-  document.head.appendChild(script);
-}, 0);
-
-</script>
-
-{% else %}
+{% if not embed_cfg %}
 {# ── Custom chat JS (local WXO) ── #}
 <script>
 var CSRF_TOKEN = '{{ csrf_token }}';

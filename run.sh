@@ -20,6 +20,15 @@ if [ ! -f ".env" ]; then
     echo "[WARNING] .env file not found. Database connections may fail."
 fi
 
+# ── WXO demo mode (unsecure embedded chat) ───────────────────
+echo "[STEP] Enforcing WXO embedded chat unsecure mode for demo..."
+if [ -x "scripts/wxo_demo_unsecure.sh" ]; then
+    scripts/wxo_demo_unsecure.sh || true
+else
+    echo "[WXO] scripts/wxo_demo_unsecure.sh not found; skipping."
+fi
+echo
+
 # ── Celery worker ────────────────────────────────────────────
 echo "[STEP] Starting Celery worker in background..."
 celery -A field_manager worker --loglevel=info &

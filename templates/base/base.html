@@ -196,57 +196,209 @@
 <script src="{% static 'js/scripts.js' %}"></script>
 {% block extra_js %}{% endblock %}
 
-{% if wxa_agent_id %}
-<div id="wxo-chat-shell" class="wxo-floating-chat">
-  <div id="wxo-chat-handle" class="wxo-floating-chat__header" title="Trascina per spostare">
-    <div class="wxo-floating-chat__title">
-      <i class="fas fa-robot"></i>
-      <span>Case Assistant</span>
-    </div>
-    <div class="wxo-floating-chat__actions">
-      <button type="button" id="wxo-chat-snap-left" class="wxo-floating-chat__action" title="Aggancia a sinistra"><i class="fas fa-align-left"></i></button>
-      <button type="button" id="wxo-chat-snap-right" class="wxo-floating-chat__action" title="Aggancia a destra"><i class="fas fa-align-right"></i></button>
-      <button type="button" id="wxo-chat-min" class="wxo-floating-chat__action" title="Minimizza"><i class="fas fa-window-minimize"></i></button>
-      <button type="button" id="wxo-chat-max" class="wxo-floating-chat__action" title="Massimizza / ripristina"><i class="fas fa-expand-arrows-alt"></i></button>
-      <button type="button" id="wxo-chat-reset" class="wxo-floating-chat__action wxo-floating-chat__reset" title="Ripristina posizione e dimensione"><i class="fas fa-expand"></i></button>
-    </div>
-  </div>
-  <div class="wxo-floating-chat__body" id="wxo-root"></div>
-</div>
-<script>
-(function () {
-  if (window.initWxoFloatingShell) {
-    window.initWxoFloatingShell({
-      shellId: 'wxo-chat-shell',
-      handleId: 'wxo-chat-handle',
-      resetId: 'wxo-chat-reset',
-      minId: 'wxo-chat-min',
-      maxId: 'wxo-chat-max',
-      snapLeftId: 'wxo-chat-snap-left',
-      snapRightId: 'wxo-chat-snap-right',
-      storageKey: 'fm_wxo_chat_shell_state',
-      desktopWidth: 460,
-      desktopHeight: 640,
-      tabletWidth: 420,
-      tabletHeight: 560,
-      defaultRight: 24,
-      defaultBottom: 24,
-    });
+
+{% if wxa_embed_enabled %}
+<style>
+  .wxo-sidechat {
+    position: fixed;
+    top: 72px;
+    right: 16px;
+    bottom: 16px;
+    width: 390px;
+    z-index: 1600;
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform .25s ease;
   }
 
-  window.wxOConfiguration = {
-    orchestrationID: "{{ wxa_orchestration_id }}",
-    hostURL:         "{{ wxa_host_url }}",
-    rootElementID:   "wxo-root",
-    showLauncher:    false,
-    chatOptions: { agentId: "{{ wxa_agent_id }}" },
-  };
+  .wxo-sidechat.is-minimized {
+    transform: translateX(calc(100% + 24px));
+  }
 
-  var s = document.createElement('script');
-  s.src = window.wxOConfiguration.hostURL + '/wxoLoader.js?embed=true';
-  s.addEventListener('load', function () { wxoLoader.init(); });
-  document.head.appendChild(s);
-})();
+  .wxo-sidechat.is-maximized {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(100vw, 920px);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .wxo-sidechat__head {
+    height: 48px;
+    background: var(--primary);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 .9rem;
+    font-size: .88rem;
+    font-weight: 700;
+  }
+
+  .wxo-sidechat__title {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+  }
+
+  .wxo-sidechat__actions {
+    display: inline-flex;
+    gap: .35rem;
+  }
+
+  .wxo-sidechat__btn {
+    border: 0;
+    border-radius: var(--radius);
+    background: rgba(255,255,255,.18);
+    color: #fff;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+  }
+
+  .wxo-sidechat__btn:hover {
+    background: rgba(255,255,255,.28);
+  }
+
+  .wxo-sidechat__body {
+    flex: 1;
+    min-height: 0;
+  }
+
+  #root {
+    width: 100%;
+    height: 100%;
+  }
+
+  .wxo-sidechat-open {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1601;
+    display: none;
+    align-items: center;
+    gap: .45rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--primary);
+    color: #fff;
+    padding: .65rem .9rem;
+    box-shadow: var(--shadow-sm);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .wxo-sidechat-open.is-visible {
+    display: inline-flex;
+  }
+
+  @media (max-width: 992px) {
+    .wxo-sidechat,
+    .wxo-sidechat.is-maximized {
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      border-radius: 0;
+    }
+  }
+</style>
+
+<div id="wxo-sidechat" class="wxo-sidechat is-minimized">
+  <div class="wxo-sidechat__head">
+    <span class="wxo-sidechat__title"><i class="fas fa-robot"></i> Case Assistant</span>
+    <div class="wxo-sidechat__actions">
+      <button type="button" id="wxo-maximize" class="wxo-sidechat__btn" aria-label="Maximize">□</button>
+      <button type="button" id="wxo-minimize" class="wxo-sidechat__btn" aria-label="Minimize">&minus;</button>
+    </div>
+  </div>
+  <div class="wxo-sidechat__body">
+    <div id="root"></div>
+  </div>
+</div>
+
+<button type="button" id="wxo-open" class="wxo-sidechat-open is-visible" aria-label="Open chat">
+  <i class="fas fa-robot"></i> Open chat
+</button>
+
+<script>
+  (function () {
+    var panel = document.getElementById("wxo-sidechat");
+    var openBtn = document.getElementById("wxo-open");
+    var minBtn = document.getElementById("wxo-minimize");
+    var maxBtn = document.getElementById("wxo-maximize");
+
+    function setMaximized(isMax) {
+      if (!panel || !maxBtn) return;
+      panel.classList.toggle("is-maximized", isMax);
+      maxBtn.textContent = isMax ? "❐" : "□";
+      maxBtn.setAttribute("aria-label", isMax ? "Restore" : "Maximize");
+    }
+
+    if (minBtn && panel && openBtn) {
+      minBtn.addEventListener("click", function () {
+        panel.classList.add("is-minimized");
+        openBtn.classList.add("is-visible");
+      });
+      openBtn.addEventListener("click", function () {
+        panel.classList.remove("is-minimized");
+        openBtn.classList.remove("is-visible");
+      });
+    }
+
+    if (maxBtn && panel) {
+      maxBtn.addEventListener("click", function () {
+        panel.classList.remove("is-minimized");
+        openBtn.classList.remove("is-visible");
+        setMaximized(!panel.classList.contains("is-maximized"));
+      });
+    }
+
+    window.wxOConfiguration = {
+      orchestrationID: "{{ wxa_orchestration_id }}",
+      hostURL: "{{ wxa_host_url }}",
+      rootElementID: "root",
+      showLauncher: false,
+      {% if wxa_agent_id %}
+      chatOptions: {
+        agentId: "{{ wxa_agent_id }}"{% if wxa_agent_env_id %},
+        agentEnvironmentId: "{{ wxa_agent_env_id }}"{% endif %}
+      },
+      {% endif %}
+      layout: {
+        form: "custom",
+        customElement: document.getElementById("root"),
+        showOrchestrateHeader: true
+      },
+      header: {
+        showResetButton: true,
+        showAiDisclaimer: true,
+        showMaximize: false
+      }
+    };
+
+    setTimeout(function () {
+      function loadScript(src, onError) {
+        var script = document.createElement("script");
+        script.src = src;
+        script.addEventListener("load", function () {
+          wxoLoader.init();
+        });
+        if (onError) script.addEventListener("error", onError);
+        document.head.appendChild(script);
+      }
+
+      loadScript(window.wxOConfiguration.hostURL + "/wxochat/wxoLoader.js?embed=true", function () {
+        loadScript(window.wxOConfiguration.hostURL + "/wxoLoader.js?embed=true");
+      });
+    }, 0);
+  })();
 </script>
 {% endif %}
 

@@ -176,10 +176,12 @@ WXO_TOKEN = os.getenv('WXO_TOKEN', '')
 # Prerequisites:
 #   1. orchestrate channels webchat embed --agent-name <name> --env local
 #   2. disable anonymous-access security via the wxO-embed-chat-security-tool
-# Set WXO_EMBED_ENABLED=true to switch the /chat/ page to the official widget.
+# Set WXO_EMBED_ENABLED=true to enable the official web chat embed.
 WXO_EMBED_ENABLED          = os.getenv('WXO_EMBED_ENABLED', 'false').lower() == 'true'
 WXO_EMBED_HOST_URL         = os.getenv('WXO_EMBED_HOST_URL', 'http://localhost:3000')  # Developer Edition base URL
 WXO_EMBED_ORCHESTRATION_ID = os.getenv('WXO_EMBED_ORCHESTRATION_ID', '')
+WXO_EMBED_AGENT_ID         = os.getenv('WXO_EMBED_AGENT_ID', '').strip()
+WXO_EMBED_AGENT_ENV_ID     = os.getenv('WXO_EMBED_AGENT_ENV_ID', '').strip()
 
 # Agent ID per URL name — fill in the IDs for each operations page.
 # URL names come from cases/urls.py (app_name='cases').
